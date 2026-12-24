@@ -21,10 +21,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deploiement.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Garder Godot en cache
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/godot
@@ -50,6 +50,12 @@ jobs:
           ~/godot/godot --headless --path . --export-release "Web" build/web/index.html
           test -s build/web/index.wasm && test -s build/web/index.pck && test -s build/web/index.manifest.json
           ls -la build/web
+      - name: Essayer le jeu dans Chrome
+        env:
+          IMAGES: ${{ contains(github.event.head_commit.message, '[images]') && '1' || '' }}
+        run: |
+          npm install --no-save --no-package-lock --silent puppeteer-core@24
+          node outils/essai_web.mjs "$PWD/build/web"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
