@@ -1,5 +1,6 @@
 // Ouvre la version web dans Chrome, lance une partie et refuse la publication si une erreur sort.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import puppeteer from 'puppeteer-core';
+process.exitCode = 1; // un essai interrompu compte comme un echec
 const racine = process.argv[2]; const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' };
 const serveur = http.createServer((q, r) => { const f = path.join(racine, decodeURI(q.url.split('?')[0]) === '/' ? 'index.html' : decodeURI(q.url.split('?')[0])); if (!f.startsWith(racine) || !fs.existsSync(f)) { r.writeHead(404).end(); return; } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(8123);
 const nav = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });

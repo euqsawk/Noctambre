@@ -184,8 +184,9 @@ func _essai_web() -> void:
 	await get_tree().create_timer(1.0).timeout; commencer(); _mesure = true; rendu._attente = 1e9
 	for id in ["comete", "nova", "foudre"]: sorts.apprendre(id)
 	sorts.pris.fleche.dir = {"volee": 3, "rupture": 3}; sorts.pris.fleche.fusion = true; sorts.pris.comete.dir = {"pluie": 3}; sorts.pris.nova.dir = {"epines": 3, "blizzard": 2}; temps = 600.0; niveau = 30
+	await get_tree().create_timer(1.5).timeout; joueur.pos += Vector2(4000, 2500); rendu.camera = joueur.pos # loin du depart : rien ne doit disparaitre
 	for k in 60: joueur.vie = joueur.vie_max; xp = 0; etape(0.03) # la foule arrive avant la premiere mesure
 	_cout = 0; _nb_cout = 0
 	for k in 6:
-		joueur.vie = joueur.vie_max; xp = 0; await get_tree().create_timer(3.0).timeout
+		joueur.vie = joueur.vie_max * 9.0; xp = -99999; _elite = 1e9; butin.objets.clear(); await get_tree().create_timer(3.0).timeout
 		print("MESURE scripts %.2f ms par image, monstres %d, effets %d" % [_cout / 1000.0 / maxi(_nb_cout, 1), monstres.n, effets.np]); _cout = 0; _nb_cout = 0
