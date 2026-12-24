@@ -1,7 +1,7 @@
 extends Control
 # L'ecran de la Constellation : on glisse pour se deplacer, on pince pour zoomer, on touche un point pour le lire.
 var g; var hud; var cam := Vector2.ZERO; var z := 1.0; var cam_but := Vector2.ZERO; var z_but := 1.0; var sel := -1; var doigts := {}; var _bouge := 0.0; var _ecart := 0.0; var _libre := true
-var fond: ColorRect; var liens: Control; var pulse: Control; var noeuds: Control; var avant: Control; var m_fond: ShaderMaterial; var t_noeuds: Texture2D; var eclats: Array = []; var _fermer := -1.0; var _vus := {}
+var fond: ColorRect; var liens: Control; var pulse: Control; var noeuds: Control; var avant: Control; var m_fond: ShaderMaterial; var t_noeuds: Texture2D; var eclats: Array = []; var _fermer := -1.0
 const HAUT_PANNEAU := 318.0
 
 func preparer() -> void:
@@ -12,7 +12,7 @@ func preparer() -> void:
 	liens.draw.connect(_dessiner_liens); pulse.draw.connect(_dessiner_pulse); noeuds.draw.connect(_dessiner_noeuds); avant.draw.connect(_dessiner_avant)
 
 func ouvrir() -> void:
-	visible = true; doigts.clear(); eclats.clear(); _fermer = -1.0; _vus.clear(); refaire(); var a: Arbre = g.arbre
+	visible = true; doigts.clear(); eclats.clear(); _fermer = -1.0; _libre = false; refaire(); var a: Arbre = g.arbre
 	if a.depart: sel = -1; cam = Vector2(0, -10); z = 0.5; cam_but = Vector2.ZERO; z_but = clampf(size.x / 880.0, 0.5, 1.2)
 	else: sel = _suivant(); cam_but = Arbre.N[sel if sel >= 0 else a.dernier].p.lerp(Arbre.N[a.dernier].p, 0.5); z_but = 0.95; cam = cam_but; z = 0.8
 func fermer() -> void: visible = false
