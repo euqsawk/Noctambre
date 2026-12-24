@@ -20,7 +20,7 @@ void fragment() {
 	else if (k == 3) { // eclat de glace
 		float d = (abs(p.x) * 0.62 + abs(p.y) * 1.25 - 0.5) * 0.75; o = c * exp(-max(d, 0.0) * 8.0) * 0.4 * bord; plein(o, a, d - 0.06, px, fonce, 1.0); plein(o, a, d, px, c, 1.0); plein(o, a, max(d, p.y), px, clair * 1.25, 1.0); }
 	else if (k == 4) { // tir ennemi : toujours reconnaissable, sombre au bord et vif au centre
-		float r = 0.5 + 0.045 * sin(T * 15.0 + s); o = c * exp(-max(l - r, 0.0) * 5.0) * 0.5 * bord; plein(o, a, l - r - 0.1, px, vec3(0.17, 0.02, 0.16), 1.0); plein(o, a, l - r, px, c, 1.0); plein(o, a, l - r * 0.62, px, mix(c, vec3(1.0, 1.0, 0.75), 0.75) * 1.3, 1.0); plein(o, a, length(p - vec2(-0.13, -0.15)) - 0.09, px, vec3(1.5), 1.0); }
+		float r = 0.5 + 0.045 * sin(T * 15.0 + s); o = c * exp(-max(l - r, 0.0) * 5.0) * 0.5 * bord; plein(o, a, l - r - 0.17, px, vec3(0.1, 0.01, 0.12), 1.0); plein(o, a, l - r, px, c, 1.0); plein(o, a, l - r * 0.62, px, mix(c, vec3(1.0, 0.95, 0.6), 0.55), 1.0); plein(o, a, length(p - vec2(-0.13, -0.15)) - 0.09, px, vec3(1.1), 1.0); }
 	else if (k == 5) { // etincelle : petite etoile
 		float q = 1.0 - v; float d = l * (1.0 + 0.55 * cos(atan(p.y, p.x) * 4.0)) - 0.42 * q; o = c * exp(-l * l * 5.0) * bord * q * 0.45; plein(o, a, d, px, c * 1.1, q); plein(o, a, d + 0.16, px, clair * 1.4, 1.0); }
 	else if (k == 6) { // anneau

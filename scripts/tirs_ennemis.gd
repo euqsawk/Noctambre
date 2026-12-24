@@ -18,8 +18,8 @@ func avancer(dt: float) -> void:
 		if fin:
 			n -= 1
 			if i != n: x[i] = x[n]; y[i] = y[n]; vx[i] = vx[n]; vy[i] = vy[n]; t[i] = t[n]; deg[i] = deg[n]; type[i] = type[n]
-func _c(k: int) -> Color: return Color(0.55, 1.0, 0.3) if k == 0 else Color(1.0, 0.25, 0.12)
+func _c(k: int) -> Color: return Color(1.0, 0.16, 0.42) if k == 0 else Color(1.0, 0.3, 0.08)
 func dessiner() -> void:
 	for i in n:
 		if not g.visible(x[i], y[i], 60.0): continue
-		var s := 40.0 if type[i] == 0 else 50.0; g.effets.poser(Effets.TIR_ENNEMI, x[i], y[i], 0.0, s, s, _c(type[i]), 0.0, float(i)); g.effets.lumiere(x[i], y[i], 90.0, _c(type[i]), 0.6)
+		var s := 50.0 if type[i] == 0 else 58.0; g.effets.poser(Effets.TIR_ENNEMI, x[i], y[i], 0.0, s, s, _c(type[i]), 0.0, float(i)); g.effets.lumiere(x[i], y[i], 90.0, _c(type[i]), 0.6)
