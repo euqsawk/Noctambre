@@ -20,7 +20,11 @@ func _sm(n: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader =
 func _quad() -> QuadMesh: var q := QuadMesh.new(); q.size = Vector2(1, -1); return q
 func _mm(n: int, perso := true) -> MultiMesh:
 	var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_2D; m.use_colors = true; m.use_custom_data = perso; m.mesh = _quad(); m.instance_count = n; m.visible_instance_count = 0; return m
-func _noeud_mm(p: Node, m: MultiMesh, mat: ShaderMaterial) -> MultiMeshInstance2D: var i := MultiMeshInstance2D.new(); i.multimesh = m; i.material = mat; p.add_child(i); return i
+# Godot calcule la zone occupee par un groupe une seule fois, puis cesse de le dessiner des qu'il la croit hors ecran.
+# Comme nos groupes suivent le heros partout, on declare une zone immense : ils sont toujours dessines.
+func _noeud_mm(p: Node, m: MultiMesh, mat: ShaderMaterial) -> MultiMeshInstance2D:
+	var i := MultiMeshInstance2D.new(); m.custom_aabb = AABB(Vector3(-1e7, -1e7, -1), Vector3(2e7, 2e7, 2)); i.multimesh = m; i.material = mat; p.add_child(i)
+	RenderingServer.canvas_item_set_custom_rect(i.get_canvas_item(), true, Rect2(-1e7, -1e7, 2e7, 2e7)); return i
 func _noeud(p: Node, mat: ShaderMaterial) -> MeshInstance2D: var i := MeshInstance2D.new(); i.mesh = _quad(); i.material = mat; p.add_child(i); return i
 func _vue(p: Node) -> SubViewport:
 	var v := SubViewport.new(); v.disable_3d = true; v.gui_disable_input = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.use_hdr_2d = hdr; v.size = Vector2i(64, 64); p.add_child(v); return v
