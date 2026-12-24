@@ -29,7 +29,7 @@ func degats(id: String) -> float:
 	return Donnees.SORTS[id].degats * (1.0 + 0.16 * r) * (1.7 if pris[id].fusion else 1.0)
 
 func couleur(id: String) -> Color:
-	var c: Color = Donnees.SORTS[id].couleur; return c.lerp(Color(1.0, 0.95, 0.85), 0.35) if pris.has(id) and pris[id].fusion else c
+	var c: Color = Donnees.SORTS[id].couleur; return c.lerp(Color(1.0, 0.95, 0.85), 0.12) if pris.has(id) and pris[id].fusion else c
 
 # --- Cartes ------------------------------------------------------------------
 func cartes() -> Array:
@@ -263,7 +263,7 @@ func _anneaux(dt: float) -> void:
 
 func _blizzard(dt: float) -> void:
 	var b := rang("nova", "blizzard"); if b == 0: return
-	var p: Vector2 = g.joueur.pos; var r: float = 128.0 * g.joueur.aire * [0.0, 1.0, 1.4, 1.4, 1.9][b]; g.effets.poser(Effets.RUNE, p.x, p.y, g.temps * 0.25, r * 2.1, r * 2.1, couleur("nova") * Color(0.5, 0.5, 0.5, 1), 0.0, 0.0, 0.0, true); g.effets.lumiere(p.x, p.y, r * 1.5, couleur("nova"), 0.35)
+	var p: Vector2 = g.joueur.pos; var r: float = 128.0 * g.joueur.aire * [0.0, 1.0, 1.4, 1.4, 1.9][b]; g.effets.poser(Effets.RUNE, p.x, p.y, g.temps * 0.25, r * 2.1, r * 2.1, couleur("nova") * Color(0.55, 0.55, 0.55, 1), 0.0, 0.0, 1.0, true); g.effets.lumiere(p.x, p.y, r * 1.5, couleur("nova"), 0.35)
 	if randf() < dt * 26.0: var a := randf() * TAU; var q := randf_range(0.4, 1.0) * r; g.effets.lancer(Effets.ETINCELLE, p.x + cos(a) * q, p.y + sin(a) * q, -sin(a) * 120.0, cos(a) * 120.0, 7, 7, Color(0.7, 0.95, 1.0), 0.8, -4.0, 0.5)
 	var m: Monstres = g.monstres
 	if b >= 3:

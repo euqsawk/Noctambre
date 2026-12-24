@@ -78,8 +78,8 @@ func dessiner() -> void:
 	for i in n:
 		var a := atan2(vy[i], vx[i]); var k := genre[i]; var v := sqrt(vx[i] * vx[i] + vy[i] * vy[i])
 		match k:
-			Effets.FLECHE: e.poser(k, x[i], y[i], a, clampf(v * 0.17, 60.0, 150.0), 34.0, coul[i], 0.0, float(i) * 0.31)
+			Effets.FLECHE: e.poser(k, x[i], y[i], a, clampf(v * 0.17, 84.0, 150.0), 46.0, coul[i], 0.0, float(i) * 0.31)
 			Effets.LAME: e.poser(k, x[i], y[i], age[i] * 16.0, 78.0, 78.0, coul[i], 0.0, float(i) * 0.31)
-			Effets.GLACE: e.poser(k, x[i], y[i], a, 58.0, 24.0, coul[i], 0.0, float(i) * 0.31)
+			Effets.GLACE: e.poser(k, x[i], y[i], a, 70.0, 34.0, coul[i], 0.0, float(i) * 0.31)
 			_: e.poser(k, x[i], y[i], a, ray[i] * 5.0, ray[i] * 5.0, coul[i], 0.0, float(i) * 0.31)
 		if i % 2 == 0 or n < 40: e.lumiere(x[i], y[i], 110.0, coul[i], 0.7)

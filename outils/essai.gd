@@ -20,6 +20,7 @@ func _build() -> void:
 		g.joueur.recalculer(g.sorts.passifs); g.joueur.vie = g.joueur.vie_max
 func _lancer() -> void:
 	if o.scene == "menu": return
+	if o.scene == "parcours": _parcours(); return
 	g.commencer(); _build(); var t0 := float(o.temps); g.temps = t0
 	if t0 > 1.0: g._elite = t0 + 20.0; g._nuee = t0 + 12.0
 	if t0 > 1.0: g.niveau = int(3 + t0 / 25.0); g.hud.annonces.clear()
@@ -29,6 +30,7 @@ func _lancer() -> void:
 	var avance := 0.0
 	while avance < float(o.get("chauffe", "4")) and t0 > 1.0: avance += 0.0333; _un_pas(0.0333)
 	if o.scene == "cartes": g.ouvrir_cartes()
+	elif o.scene == "longues": g.sorts.pris["comete"] = {"dir": {"titan": 3, "brasier": 3}, "fusion": false, "t": 1.0, "n": 0}; g.choix = [{"type": "fusion", "sort": "comete", "cle": "brasier+titan"}, {"type": "direction", "sort": "fleche", "dir": "volee", "rang": 3}, {"type": "sort", "sort": "lames"}]; g.sorts.pris.fleche.dir = {"traque": 2, "volee": 2}; g.etat = g.CARTES; g.hud.changer()
 	elif o.scene == "pause": g.pause()
 	elif o.scene == "mort": g.joueur.vie = 0.0; g.mourir()
 func _un_pas(dt: float) -> void:
@@ -53,6 +55,18 @@ func _choisir_auto() -> void:
 		elif c.type == "sort": p += 2.0
 		if p > bp: bp = p; best = i
 	g.choisir(best)
+# Traverse tous les ecrans en appuyant sur les vrais boutons.
+func _touche(nom: String) -> void:
+	for i in 12: await get_tree().process_frame
+	g.hud._age = 1.0; await get_tree().process_frame; await get_tree().process_frame
+	for z in g.hud.zones:
+		if z[0] == nom:
+			var e := InputEventScreenTouch.new(); e.index = 0; e.pressed = true; e.position = get_viewport().get_final_transform() * z[1].get_center(); Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame; var f := InputEventScreenTouch.new(); f.index = 0; f.pressed = false; f.position = e.position; Input.parse_input_event(f); await get_tree().process_frame; await get_tree().process_frame; print("bouton ", nom, " -> etat ", g.etat); return
+	print("ERREUR bouton absent ", nom, " etat ", g.etat, " ", g.hud.zones.map(func(q): return q[0]))
+func _parcours() -> void:
+	await _touche("son"); print("son ", g.son_ok); await _touche("son"); await _touche("jouer"); print("temps ", g.temps); g.gagner_xp(12, 0, 0); await _touche("relancer"); print("relances ", g.sorts.relances); await _touche("carte1"); print(g.sorts.pris.keys(), g.sorts.passifs); await _touche("pause"); await _touche("secousses"); await _touche("secousses"); await _touche("reprendre")
+	g.butin.objet("coffre", g.joueur.pos.x, g.joueur.pos.y); await _touche("carte2"); g.sorts.pris["fleche"].dir = {"volee": 3, "traque": 3}; g.choix = [{"type": "fusion", "sort": "fleche", "cle": "traque+volee"}, {"type": "soin"}, {"type": "passif", "id": "puissance", "rang": 1}]; g.etat = g.CARTES; await _touche("carte0"); print("fusion ", g.sorts.pris.fleche.fusion)
+	g.joueur.vie = 1.0; g.joueur.invul = 0.0; g.joueur.toucher(50.0, 0, 0); await _touche("relever"); print("vie ", g.joueur.vie); g.joueur.invul = 0.0; g.joueur.vie = 1.0; g.joueur.toucher(50.0, 0, 0); print("relever present ", g.hud.zones.any(func(q): return q[0] == "relever")); await _touche("rejouer"); print("temps ", g.temps, " sorts ", g.sorts.pris.keys()); await _touche("pause"); await _touche("abandon"); print("fin etat ", g.etat); get_tree().quit()
 func _simuler() -> void:
 	var dt := float(o.pas); var mort := false; var msg := []; var t_reel := Time.get_ticks_msec(); o.dieu = "0"; var prochain := 60.0
 	while g.temps < float(o.duree) and not mort:
@@ -64,7 +78,7 @@ func _simuler() -> void:
 	for id in g.sorts.pris: b += "%s%s%s=%s " % [id, g.sorts.pris[id].dir, "!" if g.sorts.pris[id].fusion else "", g.hud.court(g.stats.get(id, 0.0))]
 	print("FIN %s mort=%s niv %d vict %d rois %d | %s| %s | reel %.1fs" % [g.hud.duree(g.temps), mort, g.niveau, g.victimes, g.rois, b, g.sorts.passifs, (Time.get_ticks_msec() - t_reel) / 1000.0]); get_tree().quit()
 func _process(dt: float) -> void:
-	if o.vite == "1": return
+	if o.vite == "1" or o.scene == "parcours": return
 	_t += dt; if o.scene in ["jeu", "roi"]: _piloter(); if o.dieu == "1": g.joueur.vie = maxf(g.joueur.vie, g.joueur.vie_max * 0.7); if g.etat == g.JEU: g.cartes_dues = 0
 	var n := int(o.captures); var d := float(o.duree)
 	if _pris < n and _t >= d * (_pris + 1) / n:

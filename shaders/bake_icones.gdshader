@@ -61,6 +61,6 @@ float ic(vec2 p, int k) {
 	return d;
 }
 void fragment() {
-	vec2 g = UV * 8.0; vec2 c = floor(g); vec2 p = fract(g) * 2.0 - 1.0; p.y = -p.y; p *= 1.18; int k = int(c.y * 8.0 + c.x); float d = ic(p, k); float bord = smoothstep(1.16, 0.95, max(abs(p.x), abs(p.y)));
+	vec2 g = UV * 8.0; vec2 c = floor(g); vec2 p = fract(g) * 2.0 - 1.0; p.y = -p.y; p *= 1.12; int k = int(c.y * 8.0 + c.x); float d = ic(p, k) - 0.028; float bord = smoothstep(1.16, 0.95, max(abs(p.x), abs(p.y)));
 	COLOR = vec4(smoothstep(0.014, -0.014, d), clamp(-d * 5.0, 0.0, 1.0), exp(-max(d, 0.0) * 6.0) * bord, 1.0);
 }

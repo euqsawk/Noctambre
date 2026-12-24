@@ -66,19 +66,19 @@ const PASSIFS := {
 	"foulee": {"nom": "Foulée", "desc": "Déplacement +8 %", "max": 5, "couleur": Color(0.5, 1.0, 0.8), "icone": 10},
 	"aimant": {"nom": "Aimant", "desc": "Ramassage +35 %", "max": 4, "couleur": Color(0.45, 0.7, 1.0), "icone": 11},
 	"chance": {"nom": "Œil fatal", "desc": "Critiques +8 % (dégâts x2)", "max": 5, "couleur": Color(1.0, 0.7, 0.9), "icone": 12},
-	"seve": {"nom": "Sève", "desc": "Régénère 0,6 vie par seconde", "max": 5, "couleur": Color(0.5, 1.0, 0.45), "icone": 13},
+	"seve": {"nom": "Sève", "desc": "Rend 0,6 point de vie par seconde", "max": 5, "couleur": Color(0.5, 1.0, 0.45), "icone": 13},
 }
 
 # ligne = ligne dans la planche ; entree = minute d'apparition ; poids = frequence
 const MONSTRES := [
-	{"nom": "Rampant", "vie": 16.0, "vitesse": 62.0, "degats": 7.0, "rayon": 19.0, "taille": 84.0, "xp": 1, "entree": 0.0, "poids": 10.0, "lueur": Color(1.0, 0.35, 0.2)},
-	{"nom": "Spectre", "vie": 22.0, "vitesse": 84.0, "degats": 8.0, "rayon": 18.0, "taille": 88.0, "xp": 2, "entree": 1.5, "poids": 7.0, "lueur": Color(0.35, 0.85, 1.0)},
-	{"nom": "Brute", "vie": 130.0, "vitesse": 44.0, "degats": 16.0, "rayon": 32.0, "taille": 138.0, "xp": 6, "entree": 3.0, "poids": 2.4, "lueur": Color(1.0, 0.5, 0.15)},
-	{"nom": "Nuée", "vie": 9.0, "vitesse": 128.0, "degats": 5.0, "rayon": 14.0, "taille": 66.0, "xp": 1, "entree": 2.2, "poids": 7.0, "lueur": Color(1.0, 0.25, 0.4)},
-	{"nom": "Œil", "vie": 48.0, "vitesse": 52.0, "degats": 9.0, "rayon": 22.0, "taille": 92.0, "xp": 4, "entree": 4.5, "poids": 3.0, "lueur": Color(0.5, 1.0, 0.35), "tir": 2.6},
-	{"nom": "Rôdeur", "vie": 42.0, "vitesse": 78.0, "degats": 12.0, "rayon": 21.0, "taille": 98.0, "xp": 3, "entree": 6.0, "poids": 4.5, "lueur": Color(1.0, 0.8, 0.3), "bond": 3.2},
-	{"nom": "Prêtre", "vie": 85.0, "vitesse": 46.0, "degats": 10.0, "rayon": 22.0, "taille": 106.0, "xp": 6, "entree": 8.0, "poids": 1.6, "lueur": Color(0.85, 0.35, 1.0), "soin": 3.0},
-	{"nom": "Golem", "vie": 320.0, "vitesse": 36.0, "degats": 22.0, "rayon": 38.0, "taille": 156.0, "xp": 12, "entree": 10.0, "poids": 1.2, "lueur": Color(0.4, 0.75, 1.0)},
+	{"nom": "Gobelin", "vie": 16.0, "vitesse": 62.0, "degats": 7.0, "rayon": 21.0, "taille": 96.0, "xp": 1, "entree": 0.0, "poids": 10.0, "lueur": Color(1.0, 0.35, 0.2)},
+	{"nom": "Fantôme", "vie": 22.0, "vitesse": 84.0, "degats": 8.0, "rayon": 20.0, "taille": 96.0, "xp": 2, "entree": 1.5, "poids": 7.0, "lueur": Color(0.35, 0.85, 1.0)},
+	{"nom": "Ogre", "vie": 130.0, "vitesse": 44.0, "degats": 16.0, "rayon": 36.0, "taille": 158.0, "xp": 6, "entree": 3.0, "poids": 2.4, "lueur": Color(1.0, 0.5, 0.15)},
+	{"nom": "Chauve-souris", "vie": 9.0, "vitesse": 128.0, "degats": 5.0, "rayon": 17.0, "taille": 88.0, "xp": 1, "entree": 2.2, "poids": 7.0, "lueur": Color(1.0, 0.25, 0.4)},
+	{"nom": "Cyclope", "vie": 48.0, "vitesse": 52.0, "degats": 9.0, "rayon": 24.0, "taille": 106.0, "xp": 4, "entree": 4.5, "poids": 3.0, "lueur": Color(0.5, 1.0, 0.35), "tir": 2.6},
+	{"nom": "Loup", "vie": 42.0, "vitesse": 78.0, "degats": 12.0, "rayon": 24.0, "taille": 122.0, "xp": 3, "entree": 6.0, "poids": 4.5, "lueur": Color(1.0, 0.8, 0.3), "bond": 3.2},
+	{"nom": "Champimage", "vie": 85.0, "vitesse": 46.0, "degats": 10.0, "rayon": 24.0, "taille": 122.0, "xp": 6, "entree": 8.0, "poids": 1.6, "lueur": Color(0.85, 0.35, 1.0), "soin": 3.0},
+	{"nom": "Golem", "vie": 320.0, "vitesse": 36.0, "degats": 22.0, "rayon": 42.0, "taille": 176.0, "xp": 12, "entree": 10.0, "poids": 1.2, "lueur": Color(0.4, 0.75, 1.0)},
 	{"nom": "Roi creux", "vie": 1.0, "vitesse": 58.0, "degats": 24.0, "rayon": 74.0, "taille": 430.0, "xp": 0, "entree": 9999.0, "poids": 0.0, "lueur": Color(1.0, 0.3, 0.15)},
 ]
 const ROI := 8
@@ -89,4 +89,5 @@ static func cle_fusion(a: String, b: String) -> String:
 	return a + "+" + b if a < b else b + "+" + a
 
 static func xp_pour(niveau: int) -> int:
+	if niveau < 4: return [5, 9, 15][maxi(niveau, 1) - 1]
 	return 4 + 6 * niveau + int(0.36 * niveau * niveau)

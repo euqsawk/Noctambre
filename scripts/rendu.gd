@@ -3,15 +3,17 @@ extends Node
 # Chaine d'images : lumiere -> monde -> halos (4 tailles) -> image finale.
 # Les vues sont imbriquees car Godot dessine toujours les vues enfants avant leur parent.
 const MAX_CORPS := 420
+const TAILLE_HEROS := 146.0
+const TAILLE_ROI := 460.0
 var g
 var camera := Vector2.ZERO; var demi := Vector2(360, 780); var zoom := 1.0; var qualite := 1.0; var hdr := true; var vue := Vector2(720, 1560)
 var v_lum: SubViewport; var v_monde: SubViewport; var v_halo: Array[SubViewport] = []
-var m_final: ShaderMaterial; var m_sol: ShaderMaterial; var m_corps: ShaderMaterial; var m_magie: ShaderMaterial; var m_joueur: ShaderMaterial; var m_roi: ShaderMaterial; var m_brume: ShaderMaterial; var m_halo: Array[ShaderMaterial] = []
+var m_final: ShaderMaterial; var m_ciel: ShaderMaterial; var m_ombre: ShaderMaterial; var m_sol: ShaderMaterial; var m_corps: ShaderMaterial; var m_magie: ShaderMaterial; var m_joueur: ShaderMaterial; var m_roi: ShaderMaterial; var m_brume: ShaderMaterial; var m_halo: Array[ShaderMaterial] = []
 var n_sol: MeshInstance2D; var n_brume: MeshInstance2D; var n_joueur: MeshInstance2D; var n_roi: MeshInstance2D; var ambiance: ColorRect; var r_final: ColorRect; var r_halo: Array[ColorRect] = []
-var mm_ombre: MultiMesh; var mm_sol: MultiMesh; var mm_a: MultiMesh; var mm_b: MultiMesh; var mm_air: MultiMesh; var mm_lum: MultiMesh
+var mm_ombre: MultiMesh; var mm_sol: MultiMesh; var mm_a: MultiMesh; var mm_b: MultiMesh; var mm_c: MultiMesh; var n_b: Node; var n_c: Node; var _devant := false; var b_c := PackedFloat32Array(); var mm_air: MultiMesh; var mm_lum: MultiMesh
 var b_ombre := PackedFloat32Array(); var b_a := PackedFloat32Array(); var b_b := PackedFloat32Array()
 var cadavres: Array = []
-var _cles := PackedInt64Array(); var _taille := Vector2i.ZERO; var _ips := 60.0; var _attente := 3.0; var aberration := 1.0
+var _cles := PackedInt64Array(); var _taille := Vector2i.ZERO; var _ips := 60.0; var _attente := 3.0; var _juge := false; var _ips_avant := 0.0; var _q_avant := 1.0; var aberration := 1.0
 var flou := 0.0; var fondu := 1.0; var danger := 0.0
 
 func _sm(n: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % n); return m
@@ -32,17 +34,19 @@ func preparer(jeu) -> void:
 	for i in 4: var v := _vue(haut); noms.push_front(v); haut = v
 	v_halo = noms; v_monde = _vue(v_halo[0]); v_lum = _vue(v_monde)
 	# Lumiere
-	ambiance = ColorRect.new(); ambiance.color = Color(0.052, 0.068, 0.125); v_lum.add_child(ambiance); mm_lum = _mm(Effets.MAX_LUM); _noeud_mm(v_lum, mm_lum, _sm("lumiere"))
+	ambiance = ColorRect.new(); m_ciel = _sm("ambiance"); m_ciel.set_shader_parameter("t_bruit", load("res://textures/bruit.png")); ambiance.material = m_ciel; v_lum.add_child(ambiance); mm_lum = _mm(Effets.MAX_LUM); _noeud_mm(v_lum, mm_lum, _sm("lumiere"))
 	# Monde
 	var tl := v_lum.get_texture(); var bruit: Texture2D = load("res://textures/bruit.png")
-	m_sol = _sm("sol"); m_sol.set_shader_parameter("t_couleur", load("res://textures/sol_couleur.png")); m_sol.set_shader_parameter("t_relief", load("res://textures/sol_relief.png")); n_sol = _noeud(v_monde, m_sol)
-	m_corps = _sm("corps"); m_magie = _sm("magie"); m_joueur = _sm("joueur"); m_roi = _sm("roi"); m_brume = _sm("brume")
+	m_sol = _sm("sol"); m_sol.set_shader_parameter("t_herbe", load("res://textures/sol_herbe.png")); m_sol.set_shader_parameter("t_terre", load("res://textures/sol_terre.png")); n_sol = _noeud(v_monde, m_sol)
+	m_corps = _sm("corps"); m_magie = _sm("magie"); m_joueur = _sm("acteur"); m_roi = _sm("acteur"); m_brume = _sm("brume"); m_ombre = _sm("ombre"); m_roi.set_shader_parameter("teinte", Vector3(1.0, 0.85, 0.6))
+	for t in [[m_joueur, "heros"], [m_roi, "roi"]]: t[0].set_shader_parameter("t_couleur", load("res://textures/%s_couleur.png" % t[1])); t[0].set_shader_parameter("t_relief", load("res://textures/%s_relief.png" % t[1]))
+	for t in [["m", "monstres"], ["d", "decor"], ["h", "heros"], ["r", "roi"]]: m_ombre.set_shader_parameter(t[0] + "_couleur", load("res://textures/%s_couleur.png" % t[1]))
 	for t in [["m_couleur", "monstres_couleur"], ["m_relief", "monstres_relief"], ["d_couleur", "decor_couleur"], ["d_relief", "decor_relief"]]: m_corps.set_shader_parameter(t[0], load("res://textures/%s.png" % t[1]))
-	mm_ombre = _mm(MAX_CORPS); _noeud_mm(v_monde, mm_ombre, _sm("ombre")); mm_sol = _mm(Effets.MAX_SOL); _noeud_mm(v_monde, mm_sol, m_magie)
-	mm_a = _mm(MAX_CORPS); _noeud_mm(v_monde, mm_a, m_corps); n_roi = _noeud(v_monde, m_roi); n_joueur = _noeud(v_monde, m_joueur); mm_b = _mm(MAX_CORPS); _noeud_mm(v_monde, mm_b, m_corps); mm_air = _mm(Effets.MAX_AIR); _noeud_mm(v_monde, mm_air, m_magie)
+	mm_ombre = _mm(MAX_CORPS); _noeud_mm(v_monde, mm_ombre, m_ombre); mm_sol = _mm(Effets.MAX_SOL); _noeud_mm(v_monde, mm_sol, m_magie)
+	mm_a = _mm(MAX_CORPS); _noeud_mm(v_monde, mm_a, m_corps); n_roi = _noeud(v_monde, m_roi); n_joueur = _noeud(v_monde, m_joueur); mm_b = _mm(MAX_CORPS); n_b = _noeud_mm(v_monde, mm_b, m_corps); mm_c = _mm(MAX_CORPS); n_c = _noeud_mm(v_monde, mm_c, m_corps); mm_air = _mm(Effets.MAX_AIR); _noeud_mm(v_monde, mm_air, m_magie)
 	m_brume.set_shader_parameter("t_bruit", bruit); n_brume = _noeud(v_monde, m_brume)
-	for m in [m_sol, m_corps, m_joueur, m_roi, m_brume]: m.set_shader_parameter("t_lumiere", tl)
-	for a in [b_ombre, b_a, b_b]: a.resize(MAX_CORPS * 16)
+	for m in [m_sol, m_corps, m_joueur, m_roi]: m.set_shader_parameter("t_lumiere", tl)
+	for a in [b_ombre, b_a, b_b, b_c]: a.resize(MAX_CORPS * 16)
 	# Halos puis image finale
 	var src: Texture2D = v_monde.get_texture()
 	for i in 4:
@@ -60,17 +64,32 @@ func ajuster() -> void:
 	for i in 4:
 		m_halo[i].set_shader_parameter("px", Vector2.ONE / Vector2(s)); s = Vector2i(maxi(s.x / 2, 8), maxi(s.y / 2, 8)); v_halo[i].size = s; r_halo[i].size = s
 		if i > 0: m_final.set_shader_parameter("p%d" % (i + 1), Vector2.ONE / Vector2(s))
-	for m in [m_sol, m_corps, m_joueur, m_roi]: m.set_shader_parameter("pas_lumiere", Vector2(1.6, 1.6) / Vector2(v_lum.size))
+	for m in [m_corps, m_joueur, m_roi]: m.set_shader_parameter("pas_lumiere", Vector2(1.6, 1.6) / Vector2(v_lum.size))
 
 # Baisse ou remonte la finesse selon la fluidite mesuree sur le telephone.
 func adapter(dt: float) -> void:
 	_ips = lerpf(_ips, 1.0 / maxf(dt, 0.001), 0.04); _attente -= dt
 	if _attente > 0.0: return
-	if _ips < 45.0 and qualite > 0.55: qualite = maxf(qualite - 0.15, 0.5); _attente = 2.5
-	elif _ips > 57.5 and qualite < 1.3 and qualite * vue.x < get_window().size.x * 0.95: qualite = minf(qualite + 0.1, 1.3); _attente = 6.0
+	if _juge: # Baisser n'a rien change (mode economie d'energie, ecran a 30 Hz) : on rend l'image nette.
+		_juge = false
+		if _ips < _ips_avant * 1.08: qualite = _q_avant; _attente = 30.0; return
+	if _ips < 45.0 and qualite > 0.55: _ips_avant = _ips; _q_avant = qualite; _juge = true; qualite = maxf(qualite - 0.2, 0.5); _attente = 3.0
+	elif _ips > 57.0 and qualite < 1.3 and qualite * vue.x < get_window().size.x * 0.95: qualite = minf(qualite + 0.1, 1.3); _attente = 6.0
 
 func _ecrire(b: PackedFloat32Array, o: int, x: float, y: float, sx: float, sy: float, c: Color, p0: float, p1: float, p2: float, p3: float) -> void:
 	b[o] = sx; b[o + 1] = 0.0; b[o + 3] = x; b[o + 4] = 0.0; b[o + 5] = sy; b[o + 7] = y; b[o + 8] = c.r; b[o + 9] = c.g; b[o + 10] = c.b; b[o + 11] = c.a; b[o + 12] = p0; b[o + 13] = p1; b[o + 14] = p2; b[o + 15] = p3
+
+# Ombre portee : la silhouette, couchee vers le bas a droite puisque le soleil vient d'en haut a gauche.
+func _ombre(o: int, x: float, y: float, sx: float, s: float, image: float, type: float, pied: float, force: float) -> void:
+	var b := b_ombre; var ux := -0.5 * s; var uy := -0.34 * s; b[o] = sx; b[o + 1] = ux; b[o + 3] = x - ux * pied; b[o + 4] = 0.0; b[o + 5] = uy; b[o + 7] = y - uy * pied; b[o + 8] = 1.0; b[o + 9] = 1.0; b[o + 10] = 1.0; b[o + 11] = force; b[o + 12] = image; b[o + 13] = 0.0; b[o + 14] = 0.0; b[o + 15] = type
+
+# L'heure avance pendant la partie : soir dore, crepuscule rose, nuit bleue, puis lune rousse avec le roi.
+const CIELS := [[0.0, Color(0.84, 0.8, 1.05), Color(1.34, 1.16, 0.86), Color(1.0, 0.8, 0.42), 0.3, 0.35], [300.0, Color(0.92, 0.8, 1.04), Color(1.42, 1.1, 0.96), Color(1.0, 0.55, 0.42), 0.3, 0.6], [600.0, Color(0.64, 0.74, 1.15), Color(0.95, 1.15, 1.35), Color(0.45, 0.7, 1.0), 0.26, 1.0], [900.0, Color(0.84, 0.64, 0.9), Color(1.38, 0.94, 0.7), Color(1.0, 0.45, 0.2), 0.32, 0.8], [1200.0, Color(0.84, 0.8, 1.05), Color(1.34, 1.16, 0.86), Color(1.0, 0.8, 0.42), 0.3, 0.35]]
+func _ciel(_dt: float) -> void:
+	var t := fmod(g.temps, 1200.0); var i := 0
+	while i < CIELS.size() - 2 and t > CIELS[i + 1][0]: i += 1
+	var a: Array = CIELS[i]; var b: Array = CIELS[i + 1]; var f := smoothstep(0.0, 1.0, (t - a[0]) / (b[0] - a[0])); var om: Color = a[1].lerp(b[1], f); var so: Color = a[2].lerp(b[2], f); var ra: Color = a[3].lerp(b[3], f)
+	m_ciel.set_shader_parameter("ombre", Vector3(om.r, om.g, om.b)); m_ciel.set_shader_parameter("soleil", Vector3(so.r, so.g, so.b)); m_brume.set_shader_parameter("rayon", Vector3(ra.r, ra.g, ra.b)); m_brume.set_shader_parameter("force", lerpf(a[4], b[4], f)); var l := lerpf(a[5], b[5], f); m_brume.set_shader_parameter("luciole", Vector3(1.0, 0.86, 0.38) * l)
 
 func ajouter_cadavre(i: int) -> void:
 	var m: Monstres = g.monstres
@@ -81,10 +100,11 @@ func dessiner(dt: float) -> void:
 	var tr := Vector2(sin(h * 61.0) + sin(h * 37.0), cos(h * 53.0) + sin(h * 43.0)) * 9.0 * e.secousse * e.secousse * (1.0 if g.secousses_ok else 0.0)
 	var c := camera + tr; var ech := Vector2(_taille) / (demi * 2.0); var t := Transform2D(0.0, ech, 0.0, (demi - c) * ech); v_monde.canvas_transform = t; var el := Vector2(v_lum.size) / (demi * 2.0); v_lum.canvas_transform = Transform2D(0.0, el, 0.0, (demi - c) * el)
 	ambiance.position = c - demi - Vector2(20, 20); ambiance.size = demi * 2.0 + Vector2(40, 40); n_sol.position = c; n_sol.scale = demi * 2.0 + Vector2(8, 8); n_brume.position = c; n_brume.scale = n_sol.scale
+	_ciel(dt)
 	# Joueur et sa lanterne
-	var taille := 128.0; var vif := 0.3 if g.etat == g.MORT else 1.0; var feu := 1.0 + 0.05 * sin(h * 11.0) * sin(h * 7.3); e.lumiere(j.pos.x + 34.0 * j.sens, j.pos.y - 62.0, 470.0 * feu, Color(1.0, 0.64, 0.33), (0.95 + 0.4 * j.geste) * vif); e.lumiere(j.pos.x, j.pos.y - 20.0, 210.0, Color(1.0, 0.62, 0.34), 0.25)
-	n_joueur.position = j.pos + Vector2(0, -taille * 0.34); n_joueur.scale = Vector2(taille * j.sens, taille); n_joueur.visible = g.etat != g.MORT
-	for a in [["temps", h], ["marche", j.marche], ["allure", j.allure], ["eclat", j.eclat], ["geste", j.geste], ["miroir", j.sens]]: m_joueur.set_shader_parameter(a[0], a[1])
+	var vif := 0.0 if g.etat == g.MORT else 1.0; e.lumiere(j.pos.x + 46.0 * j.sens, j.pos.y - 50.0, 330.0 * (1.0 + 0.04 * sin(h * 9.0)), Color(1.0, 0.68, 0.32), (0.85 + 0.5 * j.geste) * vif); var img := int(j.marche / TAU * 8.0) % 8 if j.allure > 0.12 else 0; var lig := 1 if j.geste > 0.35 else 0; var resp := 1.0 + 0.018 * sin(h * 3.2) * (1.0 - j.allure); var th := TAILLE_HEROS
+	n_joueur.scale = Vector2(th * j.sens * (2.0 - resp + 0.06 * j.geste), th * (resp - 0.05 * j.geste)); n_joueur.position = j.pos + Vector2(0, 4.0 - n_joueur.scale.y * 0.375); n_joueur.visible = g.etat != g.MORT and (j.invul <= 0.0 or j.eclat > 0.0 or fmod(h, 0.16) < 0.1)
+	for a in [["image", float(img)], ["ligne", float(lig)], ["eclat", j.eclat * 0.7], ["sens", j.sens]]: m_joueur.set_shader_parameter(a[0], a[1])
 	# Corps tries de haut en bas
 	var decor: Array = g.decor.actifs(); var nb := 0; _cles.resize(m.n + decor.size() + cadavres.size()); var y0 := c.y - 4000.0; var dx := demi.x + 90.0; var dy := demi.y + 130.0
 	for i in m.n: if absf(m.px[i] - c.x) < dx and absf(m.py[i] - c.y) < dy and m.genre[i] != Donnees.ROI: _cles[nb] = (int((m.py[i] - y0) * 16.0) << 16) | i; nb += 1
@@ -96,35 +116,41 @@ func dessiner(dt: float) -> void:
 		var q: Array = cadavres[i]; q[5] += dt / 0.5; q[0] += q[6] * dt * 0.5; q[1] += q[7] * dt * 0.5
 		if q[5] >= 1.0: cadavres.remove_at(i)
 	for i in cadavres.size(): _cles[nb] = (int((cadavres[i][1] - y0) * 16.0) << 16) | (i + 2048); nb += 1
-	_cles.resize(nb); _cles.sort(); var na := 0; var nbb := 0; var no := 0; var jy := j.pos.y
+	_cles.resize(nb); _cles.sort(); var na := 0; var nbb := 0; var no := 0; var nc := 0; var jy := j.pos.y; var bo: Boss = g.boss; var y1 := minf(jy, bo.pos.y) if bo.actif else jy; var y2 := maxf(jy, bo.pos.y) if bo.actif else 1e12
 	for k in nb:
-		var id := int(_cles[k] & 0xFFFF); var x: float; var y: float; var s: float; var sens: float; var col: Color; var p0: float; var p1 := 0.0; var p2 := 0.0; var p3 := 0.0; var om := 0.62
+		var id := int(_cles[k] & 0xFFFF); var x: float; var y: float; var s: float; var sens: float; var col: Color; var p0: float; var p1 := 0.0; var p2 := 0.0; var p3 := 0.0; var om := 1.0
 		if id < 1024:
 			x = m.px[id]; y = m.py[id]; s = m.taille[id]; sens = m.sens[id]; p0 = m.genre[id] * 8 + int(m.phase[id]) % 8; p1 = m.eclat[id]; col = Donnees.MONSTRES[m.genre[id]].lueur
-			if m.elite[id] == 1: col = Color(col.r + 0.5, col.g + 0.35, col.b + 0.1); e.lumiere(x, y - s * 0.3, 170.0, col, 0.7)
+			if m.elite[id] == 1: e.lumiere(x, y - s * 0.3, 190.0, Color(1.0, 0.75, 0.25), 0.9); e.poser(Effets.RUNE, x, y, h, s * 1.15, s * 0.72, Color(1.0, 0.72, 0.2), 0.0, 0.0, 0.0, true)
 			var gi := 0.96 if m.gel[id] > 0.0 else clampf(m.froid[id] * 0.9, 0.0, 0.6); col.a = (0.5 if sens > 0.0 else 0.0) + gi * 0.49
 		elif id < 2048:
 			var d: Dictionary = decor[id - 1024]; x = d.x; y = d.y; s = d.t; sens = d.s; p0 = d.k; p3 = 1.0; col = d.c; col.a = 0.5 if sens > 0.0 else 0.0
-			var cache: bool = s > 190.0 and y > jy and y - jy < s * 0.85 and absf(x - j.pos.x) < s * 0.34; d.f = move_toward(d.f, 0.62 if cache else 0.0, dt * 3.0); p1 = d.f; om = 0.8 if d.k != 10 and d.k != 14 else 0.0
+			var cache: bool = s > 190.0 and ((y > jy and y - jy < s * 0.85 and absf(x - j.pos.x) < s * 0.36) or not m.dans_cercle(x, y - s * 0.52, s * 0.2).is_empty()); d.f = move_toward(d.f, 0.58 if cache else 0.0, dt * 3.0); p1 = d.f; om = 1.0 - d.f * 0.7
 		else:
 			var q: Array = cadavres[id - 2048]; x = q[0]; y = q[1]; s = q[2]; sens = q[4]; p0 = q[3]; p2 = maxf(q[5] * 1.05, 0.01); col = Donnees.MONSTRES[int(q[3]) / 8].lueur; col.a = 0.5 if sens > 0.0 else 0.0; om = 0.0
-		var ay := y - s * (0.33 if p3 < 0.5 else 0.44)
-		if y <= jy: if na < MAX_CORPS: _ecrire(b_a, na * 16, x, ay, s * sens, s, col, p0, p1, p2, p3); na += 1
-		elif nbb < MAX_CORPS: _ecrire(b_b, nbb * 16, x, ay, s * sens, s, col, p0, p1, p2, p3); nbb += 1
-		if om > 0.0 and no < MAX_CORPS - 2: _ecrire(b_ombre, no * 16, x, y + s * 0.03, s * om, s * om * 0.36, Color.WHITE, 0, 0, 0, 0); no += 1
-	if n_joueur.visible: _ecrire(b_ombre, no * 16, j.pos.x, j.pos.y + 4.0, 74.0, 28.0, Color.WHITE, 0, 0, 0, 0); no += 1
-	var b: Boss = g.boss; n_roi.visible = b.actif
+		var sx := s * (1.0 + 0.2 * p1 if p3 < 0.5 else 1.0); var sy := s * (1.0 - 0.16 * p1 if p3 < 0.5 else 1.0); var ay := y - sy * (0.385 if p3 < 0.5 else 0.45)
+		if y <= y1:
+			if na < MAX_CORPS: _ecrire(b_a, na * 16, x, ay, sx * sens, sy, col, p0, p1, p2, p3); na += 1
+		elif y > y2:
+			if nc < MAX_CORPS: _ecrire(b_c, nc * 16, x, ay, sx * sens, sy, col, p0, p1, p2, p3); nc += 1
+		elif nbb < MAX_CORPS: _ecrire(b_b, nbb * 16, x, ay, sx * sens, sy, col, p0, p1, p2, p3); nbb += 1
+		if om > 0.0 and no < MAX_CORPS - 3: _ombre(no * 16, x, y, s * sens, s, p0, 1.0 if p3 > 0.5 else 0.0, 0.45 if p3 > 0.5 else 0.385, om); no += 1
+	if g.etat != g.MORT: _ombre(no * 16, j.pos.x, j.pos.y + 2.0, th * j.sens, th, img + lig * 8, 3.0, 0.375, 1.0); no += 1
+	var b: Boss = g.boss; n_roi.visible = b.actif; var dev := not b.actif or b.pos.y > jy
+	if dev != _devant:
+		_devant = dev
+		for n in ([n_joueur, n_b, n_roi] if dev else [n_roi, n_b, n_joueur]): v_monde.move_child(n, n_c.get_index() - 1)
 	if b.actif:
-		var s := 430.0; n_roi.position = b.pos + Vector2(0, -s * 0.34); n_roi.scale = Vector2(s, s); n_roi.z_index = 0; v_monde.move_child(n_roi, n_joueur.get_index() if b.pos.y <= jy else mm_b_index()); _ecrire(b_ombre, no * 16, b.pos.x, b.pos.y + 6.0, 330.0, 120.0, Color.WHITE, 0, 0, 0, 0); no += 1
-		for a in [["temps", h], ["eclat", b.eclat], ["rage", b.rage], ["charge", b.charge], ["mort", clampf((b.fin - 0.8) / 1.6, 0.0, 1.0)]]: m_roi.set_shader_parameter(a[0], a[1])
+		var s := TAILLE_ROI; var saut := absf(sin(h * 3.6)) * 10.0 * clampf(b.allure, 0.0, 1.0); n_roi.position = b.pos + Vector2(0, -s * 0.38 - saut); n_roi.scale = Vector2(s, s); 
+		var ir := int(h * 9.0) % 8; var lr := 1 if b.charge > 0.4 else 0; _ombre(no * 16, b.pos.x, b.pos.y, s, s, ir + lr * 8, 4.0, 0.38, 1.0 - clampf(b.fin, 0.0, 1.0)); no += 1
+		for a in [["image", float(ir)], ["ligne", float(lr)], ["eclat", b.eclat], ["rage", b.rage], ["mort", clampf((b.fin - 0.8) / 1.6, 0.0, 1.0)]]: m_roi.set_shader_parameter(a[0], a[1])
 	e.dessiner()
-	mm_a.buffer = b_a; mm_a.visible_instance_count = na; mm_b.buffer = b_b; mm_b.visible_instance_count = nbb; mm_ombre.buffer = b_ombre; mm_ombre.visible_instance_count = no
+	mm_a.buffer = b_a; mm_a.visible_instance_count = na; mm_b.buffer = b_b; mm_b.visible_instance_count = nbb; mm_c.buffer = b_c; mm_c.visible_instance_count = nc; mm_ombre.buffer = b_ombre; mm_ombre.visible_instance_count = no
 	mm_sol.buffer = e.sol; mm_sol.visible_instance_count = e.n_sol; mm_air.buffer = e.air; mm_air.visible_instance_count = e.n_air; mm_lum.buffer = e.lum; mm_lum.visible_instance_count = e.n_lum
-	for q in [m_sol, m_magie, m_brume, m_final]: q.set_shader_parameter("temps", fmod(h, 600.0))
+	for q in [m_sol, m_magie, m_brume, m_final, m_ciel, m_corps]: q.set_shader_parameter("temps", fmod(h, 600.0))
 	for i in 4:
 		var o := Vector4.ZERO
 		if i < e.ondes.size(): var w: Array = e.ondes[i]; var p := (Vector2(w[0], w[1]) - c + demi) / (demi * 2.0); o = Vector4(p.x, p.y, w[4] * w[2] / (demi.x * 2.0), w[3] * 0.05 * (1.0 - w[4]))
 		m_final.set_shader_parameter("o%d" % i, o)
 	m_final.set_shader_parameter("flou", flou); m_final.set_shader_parameter("fondu", fondu); m_final.set_shader_parameter("danger", danger); m_final.set_shader_parameter("aberration", 1.0 + e.secousse * 2.5)
-func mm_b_index() -> int: return n_joueur.get_index() + 1 if n_roi.get_index() > n_joueur.get_index() else n_joueur.get_index()
 func vers_ecran(x: float, y: float) -> Vector2: return (Vector2(x, y) - camera + demi) * zoom
