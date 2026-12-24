@@ -2,7 +2,7 @@ extends Control
 # Interface : tout est dessine a la main, au pixel de l'ecran, au-dessus de l'image finale.
 var g
 var annonces: Array = []; var coffre := false; var haut := 0.0; var bas := 0.0
-var titre: Font; var logo: Font; var texte: Font; var gras: Font; var ico: Texture2D; var zones: Array = []; var cartes: Array = []; var _presse := ""; var _age := 0.0; var _xp_vu := 0.0; var _m_titre: ShaderMaterial; var _titre: Control; var _dessus: Control; var _t_inset := 0.0; var _aide := 0.0
+var titre: Font; var logo: Font; var texte: Font; var gras: Font; var ico: Texture2D; var zones: Array = []; var cartes: Array = []; var _presse := ""; var _age := 0.0; var _xp_vu := 0.0; var _m_titre: ShaderMaterial; var _titre: Control; var _dessus: Control; var _t_inset := 0.0; var _styles := {}; var _fixe: Control; var _t_fixe := 0.0
 const OR := Color(1.0, 0.78, 0.2); const PALE := Color(1, 1, 1); const GRIS := Color(0.62, 0.55, 0.75); const ENCRE := Color(0.13, 0.05, 0.2); const VERT := Color(0.36, 0.82, 0.3); const BLEU := Color(0.28, 0.6, 1.0); const VIOLET := Color(0.58, 0.4, 0.95); const ROUGE := Color(1.0, 0.36, 0.34)
 const ICO_DIR := {"fleche": 14, "lames": 18, "foudre": 22, "comete": 26, "nova": 30, "esprit": 34}
 
@@ -11,6 +11,7 @@ func _ready() -> void:
 	for i in 3:
 		var r := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/carte.gdshader"); r.material = m; r.mouse_filter = MOUSE_FILTER_IGNORE; r.visible = false; add_child(r); cartes.append(r)
 	_m_titre = ShaderMaterial.new(); _m_titre.shader = load("res://shaders/titre.gdshader"); _titre = Control.new(); _titre.material = _m_titre; _titre.mouse_filter = MOUSE_FILTER_IGNORE; _titre.draw.connect(_dessiner_titre); add_child(_titre)
+	_fixe = Control.new(); _fixe.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _fixe.mouse_filter = MOUSE_FILTER_IGNORE; _fixe.draw.connect(_dessiner_fixe); add_child(_fixe)
 	_dessus = Control.new(); _dessus.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _dessus.mouse_filter = MOUSE_FILTER_IGNORE; _dessus.draw.connect(_dessiner_dessus); add_child(_dessus)
 
 func changer() -> void: _age = 0.0; _presse = ""
@@ -24,7 +25,9 @@ func _process(dt: float) -> void:
 	for i in range(annonces.size() - 1, -1, -1):
 		if i == 0: annonces[i].a += dt
 		if annonces[i].a > 2.8: annonces.remove_at(i)
-	_m_titre.set_shader_parameter("temps", g.horloge); _titre.visible = g.etat == g.MENU; _titre.position = Vector2(size.x * 0.5, haut + size.y * 0.235); _titre.queue_redraw(); queue_redraw(); _dessus.queue_redraw(); _placer_cartes()
+	_m_titre.set_shader_parameter("temps", g.horloge); _titre.visible = g.etat == g.MENU; _titre.position = Vector2(size.x * 0.5, haut + size.y * 0.235); _titre.queue_redraw(); queue_redraw(); _placer_cartes(); _t_fixe -= dt; _fixe.visible = g.etat == g.JEU; _dessus.visible = g.etat != g.JEU
+	if _dessus.visible: _dessus.queue_redraw()
+	if _fixe.visible and _t_fixe <= 0.0: _t_fixe = 0.1; _fixe.queue_redraw()
 
 func largeur() -> float: return minf(size.x, 760.0)
 func _placer_cartes() -> void:
@@ -81,7 +84,11 @@ func lignes(f: Font, t: String, s: int, l: float) -> PackedStringArray:
 func icone(c: CanvasItem, n: int, p: Vector2, s: float, k: Color) -> void:
 	c.draw_texture_rect_region(ico, Rect2(p - Vector2(s, s) * 0.59, Vector2(s, s) * 1.18), Rect2((n % 8) * 128, (n / 8) * 128, 128, 128), k)
 func rond(c: CanvasItem, r: Rect2, k: Color, ray := 12.0, bord := Color.TRANSPARENT, ep := 0.0) -> void:
-	var s := StyleBoxFlat.new(); s.bg_color = k; s.set_corner_radius_all(int(ray)); s.border_color = bord; s.set_border_width_all(int(ep)); s.anti_aliasing = true; c.draw_style_box(s, r)
+	var cle := hash([k, int(ray), bord, int(ep)]); var s: StyleBoxFlat = _styles.get(cle)
+	if s == null:
+		if _styles.size() > 500: _styles.clear()
+		s = StyleBoxFlat.new(); s.bg_color = k; s.set_corner_radius_all(int(ray)); s.corner_detail = clampi(int(ray * 0.4), 3, 8); s.border_color = bord; s.set_border_width_all(int(ep)); s.anti_aliasing = true; _styles[cle] = s
+	c.draw_style_box(s, r)
 # Pastille coloree avec une icone blanche
 func pastille(c: CanvasItem, n: int, p: Vector2, t: float, k: Color, a := 1.0, ronde := false) -> void:
 	var ray := t * (0.5 if ronde else 0.3); var r := Rect2(p - Vector2(t, t) * 0.5, Vector2(t, t)); rond(c, r.grow(3.5), Color(ENCRE.r, ENCRE.g, ENCRE.b, a), ray + 3.0); rond(c, r, Color(k.r * 0.62, k.g * 0.55, k.b * 0.7, a), ray); rond(c, Rect2(r.position, Vector2(t, t * 0.93)), Color(k.r * 0.95, k.g * 0.9, k.b * 0.95, a), ray); icone(c, n, p + Vector2(0, t * 0.05), t * 0.78, Color(ENCRE.r, ENCRE.g, ENCRE.b, a * 0.55)); icone(c, n, p, t * 0.78, Color(1, 1, 1, a))
@@ -137,19 +144,7 @@ func _jeu() -> void:
 		var v: float = c[3] / 0.65; var q: Vector2 = g.rendu.vers_ecran(c[0], c[1]) + Vector2(0, -46.0 * (1.0 - pow(1.0 - v, 2.5))); var s: float = (38.0 if c[4] else 27.0) * (1.0 + 0.7 * maxf(0.15 - v, 0.0) / 0.15); var k := Color(1.0, 0.83, 0.2) if c[4] else Color(1, 1, 1); k.a = clampf((1.0 - v) * 2.5, 0.0, 1.0)
 		if q.y < haut + 120.0 or (q.x < 170.0 and q.y < haut + 350.0): continue
 		ecrire(self, titre, q, str(maxi(int(c[2]), 1)), int(s), k, HORIZONTAL_ALIGNMENT_CENTER)
-	# Experience et niveau
-	var y := haut + 18.0; _xp_vu = lerpf(_xp_vu, float(g.xp) / Donnees.xp_pour(g.niveau), 0.2); barre(self, Rect2(62, y + 9, size.x - 84.0, 18), _xp_vu, Color(0.25, 0.75, 1.0)); draw_circle(Vector2(44, y + 18), 32.0, ENCRE, true, -1.0, true); draw_circle(Vector2(44, y + 18), 27.0, Color(0.95, 0.55, 0.1), true, -1.0, true); draw_circle(Vector2(44, y + 16.5), 25.0, OR, true, -1.0, true); ecrire(self, titre, Vector2(14, y + 29), str(g.niveau), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
-	ecrire(self, titre, Vector2(cx, y + 82), duree(g.temps), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER); var br := Rect2(size.x - 74, y + 44, 54, 54); zone("pause", br.grow(16)); pastille(self, 39, br.get_center(), 54, VIOLET); icone(self, 40, Vector2(size.x - 104, y + 74), 34, ENCRE); icone(self, 40, Vector2(size.x - 104, y + 72), 27, Color.WHITE); ecrire(self, titre, Vector2(size.x - 124, y + 81), str(g.victimes), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Sorts
-	var i := 0
-	for id in g.sorts.pris:
-		var s: Dictionary = g.sorts.pris[id]; var k: Color = Donnees.SORTS[id].couleur; var o := Vector2(44, y + 92 + i * 64); if s.fusion: draw_circle(o, 36.0 + 2.0 * sin(g.horloge * 5.0), Color(1.0, 0.9, 0.4, 0.55), true, -1.0, true)
-		pastille(self, Donnees.SORTS[id].icone, o, 46, k); var n := 0
-		for d in s.dir: pastille(self, icone_dir(id, d), o + Vector2(45 + n * 40, -7), 28, k.lerp(Color.WHITE, 0.12), 1.0, true); etoiles(self, o + Vector2(36 + n * 40, 17), s.dir[d], 3, 4.2); n += 1
-		i += 1
-	# Boss
-	var b: Boss = g.boss
-	if b.actif: var x0 := 178.0; var bw := size.x - x0 - 28.0; var by := y + 128.0; barre(self, Rect2(x0, by + 12, bw, 22), maxf(b.part, 0.0), ROUGE); ecrire(self, titre, Vector2(x0 + bw * 0.5 - 200.0, by + 6), "Le Roi creux", 32, Color(1.0, 0.72, 0.25), HORIZONTAL_ALIGNMENT_CENTER, 400.0)
+	zone("pause", Rect2(size.x - 90, haut + 46, 86, 86))
 	if not annonces.is_empty():
 		var a: Dictionary = annonces[0]; var v: float = clampf((2.8 - a.a) / 0.5, 0.0, 1.0); var z: float = 1.0 + 0.5 * pow(maxf(1.0 - a.a / 0.22, 0.0), 2.0); var ay := haut + size.y * 0.255; var k: Color = a.c; k = k.lerp(Color.WHITE, 0.15); k.a = v
 		if a.t != "":
@@ -161,6 +156,24 @@ func _jeu() -> void:
 	var js: Array = g.joystick()
 	if js[0]: draw_circle(js[1], 78.0, Color(0.13, 0.05, 0.2, 0.22), true, -1.0, true); draw_arc(js[1], 78.0, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 5.0, true); draw_circle(js[2], 34.0, Color(0.13, 0.05, 0.2, 0.55), true, -1.0, true); draw_circle(js[2], 29.0, Color(1.0, 0.8, 0.25, 0.95), true, -1.0, true); draw_circle(js[2] + Vector2(-8, -9), 8.0, Color(1, 1, 1, 0.7), true, -1.0, true)
 	elif g.temps < 5.0: var a := clampf(5.0 - g.temps, 0.0, 1.0) * clampf(g.temps - 0.6, 0.0, 1.0); ecrire(self, titre, Vector2(cx, size.y - bas - 210), "Pose ton pouce et glisse !", 38, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER); ecrire(self, gras, Vector2(cx, size.y - bas - 166), "Les sorts partent tout seuls", 29, Color(1.0, 0.9, 0.55, a), HORIZONTAL_ALIGNMENT_CENTER)
+
+# Bandeau du haut : redessine dix fois par seconde, ca suffit et ca soulage le telephone.
+func _dessiner_fixe() -> void:
+	if g.etat != g.JEU: return
+	var cx := size.x * 0.5
+	# Experience et niveau
+	var y := haut + 18.0; _xp_vu = lerpf(_xp_vu, float(g.xp) / Donnees.xp_pour(g.niveau), 0.6); barre(_fixe, Rect2(62, y + 9, size.x - 84.0, 18), _xp_vu, Color(0.25, 0.75, 1.0)); _fixe.draw_circle(Vector2(44, y + 18), 32.0, ENCRE, true, -1.0, true); _fixe.draw_circle(Vector2(44, y + 18), 27.0, Color(0.95, 0.55, 0.1), true, -1.0, true); _fixe.draw_circle(Vector2(44, y + 16.5), 25.0, OR, true, -1.0, true); ecrire(_fixe, titre, Vector2(14, y + 29), str(g.niveau), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+	ecrire(_fixe, titre, Vector2(cx, y + 82), duree(g.temps), 48, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER); var br := Rect2(size.x - 74, y + 44, 54, 54); pastille(_fixe, 39, br.get_center(), 54, VIOLET); icone(_fixe, 40, Vector2(size.x - 104, y + 74), 34, ENCRE); icone(_fixe, 40, Vector2(size.x - 104, y + 72), 27, Color.WHITE); ecrire(_fixe, titre, Vector2(size.x - 124, y + 81), str(g.victimes), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Sorts
+	var i := 0
+	for id in g.sorts.pris:
+		var s: Dictionary = g.sorts.pris[id]; var k: Color = Donnees.SORTS[id].couleur; var o := Vector2(44, y + 92 + i * 64); if s.fusion: _fixe.draw_circle(o, 36.0 + 2.0 * sin(g.horloge * 5.0), Color(1.0, 0.9, 0.4, 0.55), true, -1.0, true)
+		pastille(_fixe, Donnees.SORTS[id].icone, o, 46, k); var n := 0
+		for d in s.dir: pastille(_fixe, icone_dir(id, d), o + Vector2(45 + n * 40, -7), 28, k.lerp(Color.WHITE, 0.12), 1.0, true); etoiles(_fixe, o + Vector2(36 + n * 40, 17), s.dir[d], 3, 4.2); n += 1
+		i += 1
+	# Boss
+	var b: Boss = g.boss
+	if b.actif: var x0 := 178.0; var bw := size.x - x0 - 28.0; var by := y + 128.0; barre(_fixe, Rect2(x0, by + 12, bw, 22), maxf(b.part, 0.0), ROUGE); ecrire(_fixe, titre, Vector2(x0 + bw * 0.5 - 200.0, by + 6), "Le Roi creux", 32, Color(1.0, 0.72, 0.25), HORIZONTAL_ALIGNMENT_CENTER, 400.0)
 
 func _menu(c: CanvasItem) -> void:
 	var cx := size.x * 0.5; var y := haut + size.y * 0.235; ecrire(c, gras, Vector2(cx, y + 66), "Choisis tes voies, traverse la nuit !", 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER); var pu := 3.0 * sin(g.horloge * 3.2); var by := size.y - bas - 350.0

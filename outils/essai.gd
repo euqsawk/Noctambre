@@ -41,7 +41,7 @@ func _partir_loin() -> void:
 	for i in g.butin.n: g.butin.x[i] += v.x; g.butin.y[i] += v.y
 	o.erase("loin")
 func _un_pas(dt: float) -> void:
-	g.effets.debut_image(); g.etat = g.JEU; _piloter(); g.horloge += dt; g.temps += dt; g.joueur.avancer(dt, g._direction()); g.rayon_monde = g.rendu.demi.length() + 420.0; g._vagues(dt); g.monstres.ranger(); g.sorts.avancer(dt); g.projectiles.avancer(dt); g.boss.avancer(dt); g.monstres.avancer(dt); g.tirs_ennemis.avancer(dt); g.butin.avancer(dt); g.effets.avancer(dt); g.rendu.camera = g.joueur.pos; g.arret = 0.0; g.lenteur = 1.0
+	g.etat = g.JEU; _piloter(); g.horloge += dt; g.etape(dt * g.RYTHME); g.rendu.camera = g.joueur.pos; g.arret = 0.0; g.lenteur = 1.0
 	if o.dieu == "1": g.joueur.vie = g.joueur.vie_max; g.cartes_dues = 0
 # Robot : fuit la foule, va vers les gemmes.
 func _piloter() -> void:

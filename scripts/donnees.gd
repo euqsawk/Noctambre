@@ -8,7 +8,7 @@ const DIRECTIONS_PAR_SORT := 2
 const RANG_MAX := 3
 
 const SORTS := {
-	"fleche": {"nom": "Flèche d'ambre", "couleur": Color(1.0, 0.6, 0.18), "icone": 0, "degats": 14.0, "delai": 0.85,
+	"fleche": {"nom": "Flèche d'ambre", "couleur": Color(1.0, 0.6, 0.18), "icone": 0, "degats": 14.0, "delai": 0.72,
 		"desc": "Part tout droit vers l'ennemi le plus proche.",
 		"dir": {
 			"volee": {"nom": "Volée", "rangs": ["+1 flèche par tir", "+1 flèche par tir", "+2 flèches, et un tir sur quatre part en cercle"]},
@@ -72,13 +72,13 @@ const PASSIFS := {
 # ligne = ligne dans la planche ; entree = minute d'apparition ; poids = frequence
 const MONSTRES := [
 	{"nom": "Gobelin", "vie": 16.0, "vitesse": 62.0, "degats": 7.0, "rayon": 21.0, "taille": 96.0, "xp": 1, "entree": 0.0, "poids": 10.0, "lueur": Color(1.0, 0.35, 0.2)},
-	{"nom": "Fantôme", "vie": 22.0, "vitesse": 84.0, "degats": 8.0, "rayon": 20.0, "taille": 96.0, "xp": 2, "entree": 1.5, "poids": 7.0, "lueur": Color(0.35, 0.85, 1.0)},
-	{"nom": "Ogre", "vie": 130.0, "vitesse": 44.0, "degats": 16.0, "rayon": 36.0, "taille": 158.0, "xp": 6, "entree": 3.0, "poids": 2.4, "lueur": Color(1.0, 0.5, 0.15)},
-	{"nom": "Chauve-souris", "vie": 9.0, "vitesse": 128.0, "degats": 5.0, "rayon": 17.0, "taille": 88.0, "xp": 1, "entree": 2.2, "poids": 7.0, "lueur": Color(1.0, 0.25, 0.4)},
-	{"nom": "Cyclope", "vie": 48.0, "vitesse": 52.0, "degats": 9.0, "rayon": 24.0, "taille": 106.0, "xp": 4, "entree": 4.5, "poids": 3.0, "lueur": Color(0.5, 1.0, 0.35), "tir": 2.6},
-	{"nom": "Loup", "vie": 42.0, "vitesse": 78.0, "degats": 12.0, "rayon": 24.0, "taille": 122.0, "xp": 3, "entree": 6.0, "poids": 4.5, "lueur": Color(1.0, 0.8, 0.3), "bond": 3.2},
-	{"nom": "Champimage", "vie": 85.0, "vitesse": 46.0, "degats": 10.0, "rayon": 24.0, "taille": 122.0, "xp": 6, "entree": 8.0, "poids": 1.6, "lueur": Color(0.85, 0.35, 1.0), "soin": 3.0},
-	{"nom": "Golem", "vie": 320.0, "vitesse": 36.0, "degats": 22.0, "rayon": 42.0, "taille": 176.0, "xp": 12, "entree": 10.0, "poids": 1.2, "lueur": Color(0.4, 0.75, 1.0)},
+	{"nom": "Fantôme", "vie": 22.0, "vitesse": 84.0, "degats": 8.0, "rayon": 20.0, "taille": 96.0, "xp": 2, "entree": 1.0, "poids": 7.0, "lueur": Color(0.35, 0.85, 1.0)},
+	{"nom": "Ogre", "vie": 130.0, "vitesse": 44.0, "degats": 16.0, "rayon": 36.0, "taille": 158.0, "xp": 6, "entree": 2.2, "poids": 2.4, "lueur": Color(1.0, 0.5, 0.15)},
+	{"nom": "Chauve-souris", "vie": 9.0, "vitesse": 128.0, "degats": 5.0, "rayon": 17.0, "taille": 88.0, "xp": 1, "entree": 0.5, "poids": 7.0, "lueur": Color(1.0, 0.25, 0.4)},
+	{"nom": "Cyclope", "vie": 48.0, "vitesse": 52.0, "degats": 9.0, "rayon": 24.0, "taille": 106.0, "xp": 4, "entree": 3.5, "poids": 3.0, "lueur": Color(0.5, 1.0, 0.35), "tir": 2.6},
+	{"nom": "Loup", "vie": 42.0, "vitesse": 78.0, "degats": 12.0, "rayon": 24.0, "taille": 122.0, "xp": 3, "entree": 4.5, "poids": 4.5, "lueur": Color(1.0, 0.8, 0.3), "bond": 3.2},
+	{"nom": "Champimage", "vie": 85.0, "vitesse": 46.0, "degats": 10.0, "rayon": 24.0, "taille": 122.0, "xp": 6, "entree": 6.0, "poids": 1.6, "lueur": Color(0.85, 0.35, 1.0), "soin": 3.0},
+	{"nom": "Golem", "vie": 320.0, "vitesse": 36.0, "degats": 22.0, "rayon": 42.0, "taille": 176.0, "xp": 12, "entree": 8.0, "poids": 1.2, "lueur": Color(0.4, 0.75, 1.0)},
 	{"nom": "Roi creux", "vie": 1.0, "vitesse": 58.0, "degats": 24.0, "rayon": 74.0, "taille": 430.0, "xp": 0, "entree": 9999.0, "poids": 0.0, "lueur": Color(1.0, 0.3, 0.15)},
 ]
 const ROI := 8

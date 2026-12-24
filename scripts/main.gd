@@ -1,5 +1,6 @@
 extends Node
 enum { MENU, JEU, CARTES, PAUSE, MORT }
+const RYTHME := 1.22 # vitesse generale du jeu ; le chronometre, lui, reste a l'heure
 var etat := MENU
 var temps := 0.0; var horloge := 0.0; var niveau := 1; var xp := 0; var victimes := 0; var cartes_dues := 0; var choix: Array = []; var arret := 0.0; var lenteur := 1.0
 var joueur: Joueur; var monstres: Monstres; var projectiles: Projectiles; var tirs_ennemis: TirsEnnemis; var sorts: Sorts; var effets: Effets; var butin: Butin; var decor: Decor; var boss: Boss; var rendu: Rendu; var hud; var sons: Sons
@@ -11,6 +12,7 @@ func _ready() -> void:
 	sons = Sons.new(); add_child(sons); sons.regler(son_ok); rendu = Rendu.new(); add_child(rendu); rendu.preparer(self); rendu.ajuster(); hud = load("res://scripts/hud.gd").new(); hud.g = self; var c := CanvasLayer.new(); c.layer = 1; add_child(c); c.add_child(hud)
 	reinitialiser(); etat = MENU; sons.jouer_musique("nuit")
 	if OS.has_feature("web"): JavaScriptBridge.pwa_update_available.connect(_mettre_a_jour)
+	if OS.has_feature("web"): _essai_web()
 	if "--essai" in OS.get_cmdline_user_args(): add_child(load("res://outils/essai.gd").new())
 
 # Une nouvelle version vient d'etre publiee : on l'installe tout de suite si le joueur est au menu.
@@ -67,7 +69,7 @@ func _tirer_genre() -> int:
 		if x <= 0.0 and w[i] > 0.0: return i
 	return 0
 func _vagues(dt: float) -> void:
-	var m := temps / 60.0; var cible := minf(16.0 + 15.0 * m + 6.0 * sin(m * 3.1), 250.0) * (0.35 if boss.actif else 1.0); _apparition += dt * (1.6 + cible * 0.2) if monstres.n < cible else 0.0
+	var m := temps / 60.0; var cible := minf(24.0 + 15.0 * m + 6.0 * sin(m * 3.1), 250.0) * (0.35 if boss.actif else 1.0); _apparition += dt * (3.0 + cible * 0.2) if monstres.n < cible else 0.0
 	while _apparition >= 1.0: _apparition -= 1.0; var p := point_hors_ecran(); if monstres.n < cible: monstres.ajouter(_tirer_genre(), p.x, p.y, vie_mult())
 	if boss.actif: return
 	if temps > _elite: _elite += maxf(62.0 - m * 1.3, 32.0); var p := point_hors_ecran(); if monstres.ajouter(_tirer_genre(), p.x, p.y, vie_mult(), 1) >= 0: annoncer("", "Une élite rôde", Color(1.0, 0.7, 0.3)); sons.jouer("boss", 1.8, -8.0)
@@ -79,17 +81,25 @@ func _vagues(dt: float) -> void:
 			for i in int(12 + m * 2.0): monstres.ajouter(k, p.x + randf_range(-110, 110), p.y + randf_range(-110, 110), vie_mult())
 	if temps > _prochain_roi: _prochain_roi = 1e9; boss.appeler(); sons.jouer_musique("roi")
 
+# Un pas de jeu complet. Utilise aussi par les parties automatiques.
+func etape(dt: float) -> void:
+	effets.debut_image(); temps += dt / RYTHME; joueur.avancer(dt, _direction()); rayon_monde = rendu.demi.length() + 420.0; _vagues(dt); monstres.ranger(); sorts.avancer(dt); projectiles.avancer(dt); boss.avancer(dt); monstres.avancer(dt); tirs_ennemis.avancer(dt); butin.avancer(dt); effets.avancer(dt)
+
 func _process(dt_reel: float) -> void:
-	var dt := minf(dt_reel, 0.04); horloge += dt; rendu.ajuster(); effets.debut_image()
+	# Si le telephone peine, on fait plusieurs pas par image au lieu de ralentir l'action.
+	var dt := minf(dt_reel, 0.1); horloge += dt; rendu.ajuster(); effets.debut_image()
 	if arret > 0.0: arret -= dt_reel; dt *= 0.08
-	lenteur = move_toward(lenteur, 1.0, dt_reel * 0.35); dt *= lenteur
+	lenteur = move_toward(lenteur, 1.0, dt_reel * 0.35); dt *= lenteur * RYTHME
 	if etat == JEU:
-		temps += dt; joueur.avancer(dt, _direction()); rayon_monde = rendu.demi.length() + 420.0; _vagues(dt); monstres.ranger(); sorts.avancer(dt); projectiles.avancer(dt); boss.avancer(dt); monstres.avancer(dt); tirs_ennemis.avancer(dt); butin.avancer(dt)
+		var pas := maxi(int(ceil(dt / 0.045)), 1)
+		for k in pas:
+			etape(dt / pas)
+			if etat != JEU: break
 		if cartes_dues > 0 and etat == JEU and boss.fin < 0.0: ouvrir_cartes()
 		rendu.adapter(dt_reel)
 	elif etat == MENU: joueur.avancer(dt, Vector2.from_angle(horloge * 0.12) * 0.3); _roder(dt)
 	elif etat == MORT: monstres.ranger(); monstres.avancer(dt * 0.4)
-	if etat == JEU or etat == MENU or etat == MORT: effets.avancer(dt)
+	if etat == MENU or etat == MORT: effets.avancer(dt)
 	var but := joueur.pos + Vector2(0, -20) + joueur.vit * 0.12; rendu.camera = rendu.camera.lerp(but, 1.0 - exp(-dt_reel * 6.0))
 	if etat != JEU: _dessiner_fige()
 	butin.dessiner(); projectiles.dessiner(); tirs_ennemis.dessiner()
@@ -162,3 +172,15 @@ func _charger() -> void:
 	if f.load("user://noctambre.cfg") != OK: return
 	for k in record: record[k] = f.get_value("record", k, record[k])
 	son_ok = f.get_value("options", "son", true); secousses_ok = f.get_value("options", "secousses", true); montrer_chiffres = f.get_value("options", "chiffres", true)
+
+# Mesure de vitesse, seulement sur un serveur local (essai automatique avant publication).
+func _essai_web() -> void:
+	var q := str(JavaScriptBridge.eval("location.hostname=='localhost'?location.search:''", true))
+	if not q.begins_with("?mesure"): return
+	await get_tree().create_timer(1.0).timeout; commencer()
+	for id in ["comete", "nova", "foudre"]: sorts.apprendre(id)
+	sorts.pris.fleche.dir = {"volee": 3, "rupture": 3}; sorts.pris.fleche.fusion = true; sorts.pris.comete.dir = {"pluie": 3}; sorts.pris.nova.dir = {"epines": 3, "blizzard": 2}; temps = 600.0; niveau = 30
+	for k in 40:
+		joueur.vie = joueur.vie_max; xp = 0
+		await get_tree().create_timer(0.5).timeout
+		if k % 8 == 7: print("MESURE scripts %.2f ms par image, %d images/s, monstres %d, qualite %.2f" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Engine.get_frames_per_second(), monstres.n, rendu.qualite])

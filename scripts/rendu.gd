@@ -7,13 +7,13 @@ const TAILLE_HEROS := 146.0
 const TAILLE_ROI := 460.0
 var g
 var camera := Vector2.ZERO; var demi := Vector2(360, 780); var zoom := 1.0; var qualite := 1.0; var hdr := true; var vue := Vector2(720, 1560)
-var v_lum: SubViewport; var v_monde: SubViewport; var v_halo: Array[SubViewport] = []
+var v_fin: SubViewport; var r_ecran: TextureRect; var v_lum: SubViewport; var v_monde: SubViewport; var v_halo: Array[SubViewport] = []
 var m_final: ShaderMaterial; var m_ciel: ShaderMaterial; var m_ombre: ShaderMaterial; var m_sol: ShaderMaterial; var m_corps: ShaderMaterial; var m_magie: ShaderMaterial; var m_joueur: ShaderMaterial; var m_roi: ShaderMaterial; var m_brume: ShaderMaterial; var m_halo: Array[ShaderMaterial] = []
 var n_sol: MeshInstance2D; var n_brume: MeshInstance2D; var n_joueur: MeshInstance2D; var n_roi: MeshInstance2D; var ambiance: ColorRect; var r_final: ColorRect; var r_halo: Array[ColorRect] = []
 var mm_ombre: MultiMesh; var mm_sol: MultiMesh; var mm_a: MultiMesh; var mm_b: MultiMesh; var mm_c: MultiMesh; var n_b: Node; var n_c: Node; var _devant := false; var b_c := PackedFloat32Array(); var mm_air: MultiMesh; var mm_lum: MultiMesh
 var b_ombre := PackedFloat32Array(); var b_a := PackedFloat32Array(); var b_b := PackedFloat32Array()
-var cadavres: Array = []
-var _cles := PackedInt64Array(); var _taille := Vector2i.ZERO; var _ips := 60.0; var _attente := 3.0; var _juge := false; var _ips_avant := 0.0; var _q_avant := 1.0; var aberration := 1.0
+var cadavres: Array = []; var lueurs := PackedColorArray(); var leger := false
+var _cles := PackedInt64Array(); var _taille := Vector2i.ZERO; var _ips := 60.0; var _attente := 1.5; var _juge := false; var _ips_avant := 0.0; var _q_avant := 1.0; var _l_avant := false; var aberration := 1.0
 var flou := 0.0; var fondu := 1.0; var danger := 0.0
 
 func _sm(n: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % n); return m
@@ -34,7 +34,7 @@ func preparer(jeu) -> void:
 	if OS.has_feature("web"):
 		var r = JavaScriptBridge.eval("(function(){try{var c=document.createElement('canvas').getContext('webgl2');return c&&c.getExtension('EXT_color_buffer_float')?1:0}catch(e){return 0}})()", true)
 		hdr = int(r) == 1
-	var haut: Node = self; var noms: Array[SubViewport] = []
+	v_fin = _vue(self); v_fin.use_hdr_2d = false; var haut: Node = v_fin; var noms: Array[SubViewport] = []
 	for i in 4: var v := _vue(haut); noms.push_front(v); haut = v
 	v_halo = noms; v_monde = _vue(v_halo[0]); v_lum = _vue(v_monde)
 	# Lumiere
@@ -57,13 +57,14 @@ func preparer(jeu) -> void:
 		var m := _sm("bloom"); m.set_shader_parameter("src", src); m.set_shader_parameter("tri", i == 0); var r := ColorRect.new(); r.material = m; v_halo[i].add_child(r); m_halo.append(m); r_halo.append(r); src = v_halo[i].get_texture()
 	m_final = _sm("final"); m_final.set_shader_parameter("t_monde", v_monde.get_texture())
 	for i in 4: m_final.set_shader_parameter("b%d" % (i + 1), v_halo[i].get_texture())
-	r_final = ColorRect.new(); r_final.material = m_final; r_final.mouse_filter = Control.MOUSE_FILTER_IGNORE; var c := CanvasLayer.new(); c.layer = 0; add_child(c); c.add_child(r_final)
+	r_final = ColorRect.new(); r_final.material = m_final; r_final.mouse_filter = Control.MOUSE_FILTER_IGNORE; v_fin.add_child(r_final); r_ecran = TextureRect.new(); r_ecran.texture = v_fin.get_texture(); r_ecran.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r_ecran.stretch_mode = TextureRect.STRETCH_SCALE; r_ecran.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR; r_ecran.mouse_filter = Control.MOUSE_FILTER_IGNORE; var c := CanvasLayer.new(); c.layer = 0; add_child(c); c.add_child(r_ecran)
+	for d in Donnees.MONSTRES: lueurs.append(d.lueur)
 
 func ajuster() -> void:
-	vue = get_viewport().get_visible_rect().size; zoom = maxf(vue.x / 1300.0, 1.0); demi = vue * 0.5 / zoom; r_final.size = vue
+	vue = get_viewport().get_visible_rect().size; zoom = maxf(vue.x / 1300.0, 1.0); demi = vue * 0.5 / zoom; r_ecran.size = vue
 	var t := Vector2i((vue / zoom * qualite).round()).max(Vector2i(64, 64))
 	if t == _taille: return
-	_taille = t; v_monde.size = t; v_lum.size = Vector2i(maxi(t.x / 4, 16), maxi(t.y / 4, 16)); var s := t
+	_taille = t; v_monde.size = t; v_fin.size = t; r_final.size = t; v_lum.size = Vector2i(maxi(t.x / 4, 16), maxi(t.y / 4, 16)); var s := t
 	m_final.set_shader_parameter("ratio", vue.y / vue.x)
 	for i in 4:
 		m_halo[i].set_shader_parameter("px", Vector2.ONE / Vector2(s)); s = Vector2i(maxi(s.x / 2, 8), maxi(s.y / 2, 8)); v_halo[i].size = s; r_halo[i].size = s
@@ -72,16 +73,17 @@ func ajuster() -> void:
 
 # Baisse ou remonte la finesse selon la fluidite mesuree sur le telephone.
 func adapter(dt: float) -> void:
-	_ips = lerpf(_ips, 1.0 / maxf(dt, 0.001), 0.04); _attente -= dt
+	_ips = lerpf(_ips, 1.0 / maxf(dt, 0.001), 0.06); _attente -= dt
 	if _attente > 0.0: return
 	if _juge: # Baisser n'a rien change (mode economie d'energie, ecran a 30 Hz) : on rend l'image nette.
 		_juge = false
-		if _ips < _ips_avant * 1.08: qualite = _q_avant; _attente = 30.0; return
-	if _ips < 45.0 and qualite > 0.55: _ips_avant = _ips; _q_avant = qualite; _juge = true; qualite = maxf(qualite - 0.2, 0.5); _attente = 3.0
-	elif _ips > 57.0 and qualite < 1.3 and qualite * vue.x < get_window().size.x * 0.95: qualite = minf(qualite + 0.1, 1.3); _attente = 6.0
-
-func _ecrire(b: PackedFloat32Array, o: int, x: float, y: float, sx: float, sy: float, c: Color, p0: float, p1: float, p2: float, p3: float) -> void:
-	b[o] = sx; b[o + 1] = 0.0; b[o + 3] = x; b[o + 4] = 0.0; b[o + 5] = sy; b[o + 7] = y; b[o + 8] = c.r; b[o + 9] = c.g; b[o + 10] = c.b; b[o + 11] = c.a; b[o + 12] = p0; b[o + 13] = p1; b[o + 14] = p2; b[o + 15] = p3
+		if _ips < _ips_avant * 1.08: qualite = _q_avant; leger = _l_avant; n_brume.visible = not leger; _attente = 30.0; return
+	if _ips < 48.0 and (qualite > 0.55 or not leger):
+		_ips_avant = _ips; _q_avant = qualite; _l_avant = leger; _juge = true; _attente = 1.6
+		if qualite > 0.75: qualite = maxf(qualite - 0.25, 0.7)
+		elif not leger: leger = true; n_brume.visible = false
+		else: qualite = 0.55
+	elif _ips > 57.0 and not leger and qualite < 1.3 and qualite * vue.x < get_window().size.x * 0.95: qualite = minf(qualite + 0.1, 1.3); _attente = 8.0
 
 # Ombre portee : la silhouette, couchee vers le bas a droite puisque le soleil vient d'en haut a gauche.
 func _ombre(o: int, x: float, y: float, sx: float, s: float, image: float, type: float, pied: float, force: float) -> void:
@@ -121,24 +123,29 @@ func dessiner(dt: float) -> void:
 		if q[5] >= 1.0: cadavres.remove_at(i)
 	for i in cadavres.size(): _cles[nb] = (int((cadavres[i][1] - y0) * 16.0) << 16) | (i + 2048); nb += 1
 	_cles.resize(nb); _cles.sort(); var na := 0; var nbb := 0; var no := 0; var nc := 0; var jy := j.pos.y; var bo: Boss = g.boss; var y1 := minf(jy, bo.pos.y) if bo.actif else jy; var y2 := maxf(jy, bo.pos.y) if bo.actif else 1e12
+	# Boucle chaude : tout est ecrit sur place, sans appel de fonction, car elle tourne pour chaque corps a chaque image.
+	var mx := m.px; var my := m.py; var mt := m.taille; var ms := m.sens; var mg := m.genre; var mp := m.phase; var me := m.eclat; var ml := m.elite; var mgel := m.gel; var mf := m.froid; var bom := b_ombre
 	for k in nb:
-		var id := int(_cles[k] & 0xFFFF); var x: float; var y: float; var s: float; var sens: float; var col: Color; var p0: float; var p1 := 0.0; var p2 := 0.0; var p3 := 0.0; var om := 1.0
+		var id := int(_cles[k] & 0xFFFF); var x: float; var y: float; var s: float; var sens: float; var col: Color; var p0: float; var p1 := 0.0; var p2 := 0.0; var p3 := 0.0; var om := 1.0; var sx: float; var sy: float; var pied := 0.385
 		if id < 1024:
-			x = m.px[id]; y = m.py[id]; s = m.taille[id]; sens = m.sens[id]; p0 = m.genre[id] * 8 + int(m.phase[id]) % 8; p1 = m.eclat[id]; col = Donnees.MONSTRES[m.genre[id]].lueur
-			if m.elite[id] == 1: e.lumiere(x, y - s * 0.3, 190.0, Color(1.0, 0.75, 0.25), 0.9); e.poser(Effets.RUNE, x, y, h, s * 1.15, s * 0.72, Color(1.0, 0.72, 0.2), 0.0, 0.0, 0.0, true)
-			var gi := 0.96 if m.gel[id] > 0.0 else clampf(m.froid[id] * 0.9, 0.0, 0.6); col.a = (0.5 if sens > 0.0 else 0.0) + gi * 0.49
+			x = mx[id]; y = my[id]; s = mt[id]; sens = ms[id]; p0 = mg[id] * 8 + int(mp[id]) % 8; p1 = me[id]; col = lueurs[mg[id]]; col.a = (0.5 if sens > 0.0 else 0.0); sx = s * (1.0 + 0.2 * p1); sy = s * (1.0 - 0.16 * p1)
+			if mgel[id] > 0.0: col.a += 0.47
+			elif mf[id] > 0.0: col.a += clampf(mf[id] * 0.9, 0.0, 0.6) * 0.49
+			if ml[id] == 1: e.lumiere(x, y - s * 0.3, 190.0, Color(1.0, 0.75, 0.25), 0.9); e.poser(Effets.RUNE, x, y, h, s * 1.15, s * 0.72, Color(1.0, 0.72, 0.2), 0.0, 0.0, 0.0, true)
 		elif id < 2048:
-			var d: Dictionary = decor[id - 1024]; x = d.x; y = d.y; s = d.t; sens = d.s; p0 = d.k; p3 = 1.0; col = d.c; col.a = 0.5 if sens > 0.0 else 0.0
-			var cache: bool = s > 190.0 and ((y > jy and y - jy < s * 0.85 and absf(x - j.pos.x) < s * 0.36) or not m.dans_cercle(x, y - s * 0.52, s * 0.2).is_empty()); d.f = move_toward(d.f, 0.58 if cache else 0.0, dt * 3.0); p1 = d.f; om = 1.0 - d.f * 0.7
+			var d: Dictionary = decor[id - 1024]; x = d.x; y = d.y; s = d.t; sens = d.s; p0 = d.k; p3 = 1.0; col = d.c; col.a = 0.5 if sens > 0.0 else 0.0; pied = 0.45; sx = s; sy = s
+			if s > 190.0: var cache: bool = (y > jy and y - jy < s * 0.85 and absf(x - j.pos.x) < s * 0.36) or not m.dans_cercle(x, y - s * 0.52, s * 0.2).is_empty(); d.f = move_toward(d.f, 0.58 if cache else 0.0, dt * 3.0); p1 = d.f; om = 1.0 - p1 * 0.7
 		else:
-			var q: Array = cadavres[id - 2048]; x = q[0]; y = q[1]; s = q[2]; sens = q[4]; p0 = q[3]; p2 = maxf(q[5] * 1.05, 0.01); col = Donnees.MONSTRES[int(q[3]) / 8].lueur; col.a = 0.5 if sens > 0.0 else 0.0; om = 0.0
-		var sx := s * (1.0 + 0.2 * p1 if p3 < 0.5 else 1.0); var sy := s * (1.0 - 0.16 * p1 if p3 < 0.5 else 1.0); var ay := y - sy * (0.385 if p3 < 0.5 else 0.45)
-		if y <= y1:
-			if na < MAX_CORPS: _ecrire(b_a, na * 16, x, ay, sx * sens, sy, col, p0, p1, p2, p3); na += 1
-		elif y > y2:
-			if nc < MAX_CORPS: _ecrire(b_c, nc * 16, x, ay, sx * sens, sy, col, p0, p1, p2, p3); nc += 1
-		elif nbb < MAX_CORPS: _ecrire(b_b, nbb * 16, x, ay, sx * sens, sy, col, p0, p1, p2, p3); nbb += 1
-		if om > 0.0 and no < MAX_CORPS - 3: _ombre(no * 16, x, y, s * sens, s, p0, 1.0 if p3 > 0.5 else 0.0, 0.45 if p3 > 0.5 else 0.385, om); no += 1
+			var q: Array = cadavres[id - 2048]; x = q[0]; y = q[1]; s = q[2]; sens = q[4]; p0 = q[3]; p2 = maxf(q[5] * 1.05, 0.01); col = lueurs[int(q[3]) / 8]; col.a = 0.5 if sens > 0.0 else 0.0; om = 0.0; sx = s; sy = s
+		var b: PackedFloat32Array; var o: int
+		if y <= y1: b = b_a; o = na * 16; na += 1
+		elif y > y2: b = b_c; o = nc * 16; nc += 1
+		else: b = b_b; o = nbb * 16; nbb += 1
+		if o >= MAX_CORPS * 16: continue
+		b[o] = sx * sens; b[o + 3] = x; b[o + 5] = sy; b[o + 7] = y - sy * pied; b[o + 8] = col.r; b[o + 9] = col.g; b[o + 10] = col.b; b[o + 11] = col.a; b[o + 12] = p0; b[o + 13] = p1; b[o + 14] = p2; b[o + 15] = p3
+		if om > 0.0 and no < MAX_CORPS - 3 and not (leger and p3 < 0.5):
+			o = no * 16; no += 1; bom[o] = s * sens; bom[o + 1] = -0.5 * s; bom[o + 3] = x + 0.5 * s * pied; bom[o + 5] = -0.34 * s; bom[o + 7] = y + 0.34 * s * pied; bom[o + 8] = 1.0; bom[o + 9] = 1.0; bom[o + 10] = 1.0; bom[o + 11] = om; bom[o + 12] = p0; bom[o + 15] = p3
+	na = mini(na, MAX_CORPS); nbb = mini(nbb, MAX_CORPS); nc = mini(nc, MAX_CORPS)
 	if g.etat != g.MORT: _ombre(no * 16, j.pos.x, j.pos.y + 2.0, th * j.sens, th, img + lig * 8, 3.0, 0.375, 1.0); no += 1
 	var b: Boss = g.boss; n_roi.visible = b.actif; var dev := not b.actif or b.pos.y > jy
 	if dev != _devant:

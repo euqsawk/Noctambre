@@ -41,7 +41,7 @@ func ajouter(k: int, x: float, y: float, mult_vie: float, est_elite := 0) -> int
 	var e := 1.45 if est_elite == 1 else 1.0
 	px[i] = x; py[i] = y; kx[i] = 0.0; ky[i] = 0.0
 	vie[i] = d.vie * mult_vie * (9.0 if est_elite == 1 else 1.0); vie_max[i] = vie[i]
-	vit[i] = d.vitesse * randf_range(0.9, 1.1); ray[i] = d.rayon * e; taille[i] = d.taille * e * randf_range(0.94, 1.07); deg[i] = d.degats * (1.6 if est_elite == 1 else 1.0)
+	vit[i] = d.vitesse * randf_range(1.06, 1.3); ray[i] = d.rayon * e; taille[i] = d.taille * e * randf_range(0.94, 1.07); deg[i] = d.degats * (1.6 if est_elite == 1 else 1.0)
 	phase[i] = randf() * 8.0; eclat[i] = 0.0; minuteur[i] = randf_range(1.0, 3.0); sens[i] = 1.0
 	froid[i] = 0.0; froid_t[i] = 0.0; gel[i] = 0.0; coups_froid[i] = 0.0; feu[i] = 0.0; feu_t[i] = 0.0
 	genre[i] = k; elite[i] = est_elite; uid[i] = _uid; _uid += 1
