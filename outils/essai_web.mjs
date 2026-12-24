@@ -11,5 +11,5 @@ const t0 = Date.now(); await page.goto('http://localhost:8123/', { waitUntil: 'l
 while (Date.now() - t0 < 120000) { if (!(await page.$('#status'))) { pret = true; break; } await pause(500); }
 console.log('demarrage', pret, Date.now() - t0, 'ms', 'message', pret ? '' : await page.$eval('#mot', e => e.textContent)); await pause(9000); await image('menu');
 await page.touchscreen.tap(195, 844 * (1 - (330 - 50) / (1280 * 844 / 694))); await pause(12000); await image('jeu'); await page.touchscreen.touchStart(195, 600); await page.touchscreen.touchMove(260, 560); await pause(9000); await image('marche'); await page.touchscreen.touchEnd();
-await page.goto('http://localhost:8123/?mesure', { waitUntil: 'load' }); await pause(34000); await image('foule');
+await page.goto('http://localhost:8123/?mesure', { waitUntil: 'load' }); await pause(26000); await image('foule');
 await nav.close(); serveur.close(); console.log('erreurs', erreurs.length); if (!pret || erreurs.length) { console.error(erreurs.slice(0, 5).join('\n')); process.exit(1); } process.exit(0);

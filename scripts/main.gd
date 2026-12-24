@@ -85,7 +85,11 @@ func _vagues(dt: float) -> void:
 func etape(dt: float) -> void:
 	effets.debut_image(); temps += dt / RYTHME; joueur.avancer(dt, _direction()); rayon_monde = rendu.demi.length() + 420.0; _vagues(dt); monstres.ranger(); sorts.avancer(dt); projectiles.avancer(dt); boss.avancer(dt); monstres.avancer(dt); tirs_ennemis.avancer(dt); butin.avancer(dt); effets.avancer(dt)
 
+var _mesure := false; var _cout := 0; var _nb_cout := 0
 func _process(dt_reel: float) -> void:
+	if not _mesure: _image(dt_reel); return
+	var a := Time.get_ticks_usec(); _image(dt_reel); _cout += Time.get_ticks_usec() - a; _nb_cout += 1
+func _image(dt_reel: float) -> void:
 	# Si le telephone peine, on fait plusieurs pas par image au lieu de ralentir l'action.
 	var dt := minf(dt_reel, 0.1); horloge += dt; rendu.ajuster(); effets.debut_image()
 	if arret > 0.0: arret -= dt_reel; dt *= 0.08
@@ -177,10 +181,11 @@ func _charger() -> void:
 func _essai_web() -> void:
 	var q := str(JavaScriptBridge.eval("location.hostname=='localhost'?location.search:''", true))
 	if not q.begins_with("?mesure"): return
-	await get_tree().create_timer(1.0).timeout; commencer()
+	await get_tree().create_timer(1.0).timeout; commencer(); _mesure = true; rendu._attente = 1e9
 	for id in ["comete", "nova", "foudre"]: sorts.apprendre(id)
 	sorts.pris.fleche.dir = {"volee": 3, "rupture": 3}; sorts.pris.fleche.fusion = true; sorts.pris.comete.dir = {"pluie": 3}; sorts.pris.nova.dir = {"epines": 3, "blizzard": 2}; temps = 600.0; niveau = 30
-	for k in 40:
-		joueur.vie = joueur.vie_max; xp = 0
-		await get_tree().create_timer(0.5).timeout
-		if k % 8 == 7: print("MESURE scripts %.2f ms par image, %d images/s, monstres %d, qualite %.2f" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Engine.get_frames_per_second(), monstres.n, rendu.qualite])
+	for k in 60: joueur.vie = joueur.vie_max; xp = 0; etape(0.03) # la foule arrive avant la premiere mesure
+	_cout = 0; _nb_cout = 0
+	for k in 6:
+		joueur.vie = joueur.vie_max; xp = 0; await get_tree().create_timer(3.0).timeout
+		print("MESURE scripts %.2f ms par image, monstres %d, effets %d" % [_cout / 1000.0 / maxi(_nb_cout, 1), monstres.n, effets.np]); _cout = 0; _nb_cout = 0
