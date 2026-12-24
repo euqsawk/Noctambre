@@ -1,7 +1,7 @@
 class_name Sons
 extends Node
-const NOMS := ["fleche", "lame", "foudre", "comete", "glace", "esprit", "explosion", "gemme", "niveau", "carte", "touche", "mort", "coffre", "boss", "fusion", "fin"]
-const VOL := {"fleche": -15.0, "lame": -11.0, "foudre": -9.0, "comete": -6.0, "glace": -10.0, "esprit": -15.0, "explosion": -11.0, "gemme": -17.0, "mort": -18.0, "touche": -4.0, "niveau": -5.0, "carte": -7.0, "coffre": -4.0, "boss": -2.0, "fusion": -3.0, "fin": -4.0}
+const NOMS := ["fleche", "lame", "foudre", "comete", "glace", "esprit", "explosion", "gemme", "niveau", "carte", "touche", "mort", "coffre", "boss", "fusion", "fin", "legendaire"]
+const VOL := {"fleche": -15.0, "lame": -11.0, "foudre": -9.0, "comete": -6.0, "glace": -10.0, "esprit": -15.0, "explosion": -11.0, "gemme": -17.0, "mort": -18.0, "touche": -4.0, "niveau": -5.0, "carte": -7.0, "coffre": -4.0, "boss": -2.0, "fusion": -3.0, "fin": -4.0, "legendaire": -2.0}
 const ECART := {"gemme": 0.045, "mort": 0.07, "explosion": 0.07, "fleche": 0.06}
 var flux := {}; var dernier := {}; var voix: Array[AudioStreamPlayer] = []; var musique: AudioStreamPlayer; var actif := true; var _i := 0; var _morceau := ""; var _suivant := ""; var _vol := 0.0
 func _ready() -> void:

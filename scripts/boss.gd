@@ -6,8 +6,8 @@ var _t := 0.0; var _att := ""; var _pas := 0; var _dir := Vector2.ZERO; var _ang
 func _init(jeu) -> void: g = jeu
 func vider() -> void: actif = false; uid = -1; zones.clear(); numero = 0; fin = -1.0; allure = 1.0; elan = Vector2.ZERO; rage = 0.0; charge = 0.0
 func appeler() -> void:
-	numero += 1; var p: Vector2 = g.joueur.pos + Vector2(0, -430); var i: int = g.monstres.ajouter(Donnees.ROI, p.x, p.y, 36000.0 * pow(1.9, numero - 1), 2)
-	if i < 0: g.monstres.n -= 1; i = g.monstres.ajouter(Donnees.ROI, p.x, p.y, 36000.0 * pow(1.9, numero - 1), 2)
+	numero += 1; var p: Vector2 = g.joueur.pos + Vector2(0, -430); var i: int = g.monstres.ajouter(Donnees.ROI, p.x, p.y, 60000.0 * pow(1.9, numero - 1), 2)
+	if i < 0: g.monstres.n -= 1; i = g.monstres.ajouter(Donnees.ROI, p.x, p.y, 60000.0 * pow(1.9, numero - 1), 2)
 	for k in g.monstres.n: if g.monstres.elite[k] == 0 and Vector2(g.monstres.px[k], g.monstres.py[k]).distance_to(g.joueur.pos) < 900.0: g.monstres.vie[k] = 0.0
 	uid = g.monstres.uid[i]; actif = true; pos = p; _att = "pause"; _t = 2.2; allure = 0.0; elan = Vector2.ZERO; rage = 0.0; part = 1.0; fin = -1.0; _suite.clear()
 	g.effets.explosion(p.x, p.y, 260.0, Color(1.0, 0.3, 0.1), 2.0); g.sons.jouer("boss"); g.annoncer("Le Roi creux" if numero == 1 else "Le Roi creux se relève", "Il réclame ta lumière", Color(1.0, 0.4, 0.2)); g.effets.secousse = 1.0

@@ -58,6 +58,18 @@ float ic(vec2 p, int k) {
 	else if (k == 43) { float a = atan(p.y, p.x); d = max(arc(p, 0.5, 0.07), -max(-(abs(a - 0.5) - 0.42), -9.0)); d = min(d, sd_tri(p, vec2(0.22, 0.42), vec2(0.66, 0.5), vec2(0.5, 0.06))); }
 	else if (k == 44) d = sd_tri(p, vec2(-0.36, 0.56), vec2(-0.36, -0.56), vec2(0.62, 0.0)) - 0.03;
 	else if (k == 45) d = etoile(p, 4.0, 0.85, 0.24);
+	else if (k == 46) { vec2 q = vec2(abs(p.x), p.y); d = max(max(q.x - 0.54, q.y - 0.62), length(q - vec2(-0.3, 0.2)) - 0.95); d = max(d, -(sd_box(p - vec2(0.0, 0.03), vec2(0.045, 0.45)))); d = max(d, -(sd_box(p - vec2(0.0, 0.18), vec2(0.36, 0.045)))); }
+	else if (k == 47) { vec2 q = vec2(abs(p.x), p.y); d = max(abs(q.x - 0.37) - 0.33, abs(p.y + 0.02 - 0.09 * sin(q.x * 3.2)) - 0.46); d = max(d, -(max(abs(q.x - 0.38) - 0.19, abs(abs(p.y - 0.06 - 0.09 * sin(q.x * 3.2)) - 0.13) - 0.03))); }
+	else if (k == 48) { d = sd_box(p - vec2(0.0, -0.22), vec2(0.58, 0.28)) - 0.04; d = min(d, max(sd_ell(p - vec2(0.0, 0.14), vec2(0.62, 0.42)), 0.17 - p.y)); d = max(d, -(sd_box(p - vec2(0.0, -0.02), vec2(0.09, 0.1)) - 0.02)); }
+	else if (k == 49) { for (int i = 0; i < 2; i++) { vec2 q = vec2(p.x * (i == 0 ? 1.0 : -1.0), p.y); for (int j = 0; j < 3; j++) { float f = float(j); d = min(d, sd_cap(q, vec2(0.1, -0.28 + f * 0.12), vec2(0.72 - f * 0.1, 0.18 + f * 0.24), 0.11, 0.03)); } } }
+	else if (k == 50) { d = max(abs(length(p - vec2(0.0, 0.28)) - 0.3) - 0.1, min(-p.x - 0.02, 0.2 - p.y) * -1.0 - 0.35); d = max(abs(length(p - vec2(0.0, 0.28)) - 0.3) - 0.1, -(p.y - 0.26) - max(p.x, 0.0) * 3.0); d = min(d, sd_cap(p, vec2(0.05, 0.03), vec2(0.0, -0.2), 0.1, 0.095)); d = min(d, length(p - vec2(0.0, -0.52)) - 0.135); }
+	else if (k == 51) { d = smin(sd_ell(p - vec2(0.0, -0.2), vec2(0.54, 0.46)), sd_box(p - vec2(0.0, 0.26), vec2(0.18, 0.1)) - 0.05, 0.14); d = max(d, -(sd_box(p - vec2(0.0, 0.2), vec2(0.34, 0.028)))); d = min(d, sd_tri(p, vec2(-0.3, 0.66), vec2(0.3, 0.66), vec2(0.0, 0.26)) - 0.03); d = max(d, -(etoile(p - vec2(0.0, -0.22), 4.0, 0.27, 0.1))); }
+	else if (k == 52) { vec2 a = vec2(-0.5, -0.42), b = vec2(-0.32, 0.32), c = vec2(0.14, 0.02), e = vec2(0.52, 0.5), f = vec2(0.4, -0.5); d = min(min(sd_cap(p, a, b, 0.03, 0.03), sd_cap(p, b, c, 0.03, 0.03)), min(sd_cap(p, c, e, 0.03, 0.03), sd_cap(p, c, f, 0.03, 0.03))); d = min(d, min(min(length(p - a) - 0.13, length(p - b) - 0.15), min(etoile(p - c, 4.0, 0.34, 0.13), min(length(p - e) - 0.15, length(p - f) - 0.12)))); }
+	else if (k == 53) { d = sd_box(p - vec2(0.0, -0.36), vec2(0.5, 0.1)) - 0.02; for (int i = 0; i < 3; i++) { float x = (float(i) - 1.0) * 0.36; d = min(d, sd_tri(p, vec2(x - 0.21, -0.3), vec2(x + 0.21, -0.3), vec2(x * 1.25, i == 1 ? 0.5 : 0.32))); d = min(d, length(p - vec2(x * 1.27, i == 1 ? 0.55 : 0.37)) - 0.085); } }
+	else if (k == 54) { d = max(abs(p.x) * 0.9 + abs(p.y) * 0.62 - 0.5, -9.0); d = max(d, -(abs(p.x + 0.16 * sin(p.y * 9.0)) - 0.035)); d = max(d, -(sd_cap(p, vec2(0.05, 0.1), vec2(0.5, 0.26), 0.028, 0.02))); d = max(d, -(sd_cap(p, vec2(-0.06, -0.12), vec2(-0.5, -0.24), 0.028, 0.02))); }
+	else if (k == 55) { d = etoile(p - vec2(-0.12, -0.08), 4.0, 0.62, 0.2); d = min(d, etoile(p - vec2(0.44, 0.42), 4.0, 0.3, 0.1)); d = min(d, etoile(p - vec2(0.42, -0.5), 4.0, 0.22, 0.08)); }
+	else if (k == 56) { d = min(sd_cap(p, vec2(0.34, 0.5), vec2(-0.26, 0.0), 0.09, 0.09), sd_cap(p, vec2(-0.26, 0.0), vec2(0.34, -0.5), 0.09, 0.09)); }
+	else if (k == 57) { d = min(sd_cap(p, vec2(0.0, -0.52), vec2(0.0, 0.46), 0.09, 0.09), min(sd_cap(p, vec2(0.0, 0.52), vec2(-0.38, 0.12), 0.09, 0.09), sd_cap(p, vec2(0.0, 0.52), vec2(0.38, 0.12), 0.09, 0.09))); }
 	return d;
 }
 void fragment() {

@@ -12,7 +12,7 @@ func poser(px: float, py: float, val: int) -> void:
 	if n >= MAX:
 		var i := randi() % n; v[i] += val; return
 	x[n] = px; y[n] = py; v[n] = val; att[n] = 0.0; n += 1
-func objet(genre: String, px: float, py: float) -> void: objets.append({"g": genre, "x": px, "y": py, "t": 0.0})
+func objet(genre: String, px: float, py: float, mini_rar := 0) -> void: objets.append({"g": genre, "x": px, "y": py, "t": 0.0, "m": mini_rar})
 func tout_attirer() -> void: for i in n: att[i] = maxf(att[i], 0.01)
 func avancer(dt: float) -> void:
 	var p: Vector2 = g.joueur.pos; var r: float = g.joueur.aimant; r *= r

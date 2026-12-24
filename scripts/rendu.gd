@@ -12,7 +12,7 @@ var m_final: ShaderMaterial; var m_ciel: ShaderMaterial; var m_ombre: ShaderMate
 var n_sol: MeshInstance2D; var n_brume: MeshInstance2D; var n_joueur: MeshInstance2D; var n_roi: MeshInstance2D; var ambiance: ColorRect; var r_final: ColorRect; var r_halo: Array[ColorRect] = []
 var mm_ombre: MultiMesh; var mm_sol: MultiMesh; var mm_a: MultiMesh; var mm_b: MultiMesh; var mm_c: MultiMesh; var n_b: Node; var n_c: Node; var _devant := false; var b_c := PackedFloat32Array(); var mm_air: MultiMesh; var mm_lum: MultiMesh
 var b_ombre := PackedFloat32Array(); var b_a := PackedFloat32Array(); var b_b := PackedFloat32Array()
-var cadavres: Array = []; var lueurs := PackedColorArray(); var leger := false
+var cadavres: Array = []; var lueurs := PackedColorArray(); var leger := false; var eteint := false
 var _cles := PackedInt64Array(); var _taille := Vector2i.ZERO; var _ips := 60.0; var _attente := 1.5; var _juge := false; var _ips_avant := 0.0; var _q_avant := 1.0; var _l_avant := false; var aberration := 1.0
 var flou := 0.0; var fondu := 1.0; var danger := 0.0
 
@@ -60,6 +60,10 @@ func preparer(jeu) -> void:
 	r_final = ColorRect.new(); r_final.material = m_final; r_final.mouse_filter = Control.MOUSE_FILTER_IGNORE; v_fin.add_child(r_final); r_ecran = TextureRect.new(); r_ecran.texture = v_fin.get_texture(); r_ecran.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r_ecran.stretch_mode = TextureRect.STRETCH_SCALE; r_ecran.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR; r_ecran.mouse_filter = Control.MOUSE_FILTER_IGNORE; var c := CanvasLayer.new(); c.layer = 0; add_child(c); c.add_child(r_ecran)
 	for d in Donnees.MONSTRES: lueurs.append(d.lueur)
 
+# Quand un ecran cache tout le decor, on arrete de le dessiner : la batterie dit merci.
+func eteindre(oui: bool) -> void:
+	r_ecran.visible = not oui; eteint = oui
+	for v in ([v_fin, v_monde, v_lum] as Array) + v_halo: v.render_target_update_mode = SubViewport.UPDATE_DISABLED if oui else SubViewport.UPDATE_ALWAYS
 func ajuster() -> void:
 	vue = get_viewport().get_visible_rect().size; zoom = maxf(vue.x / 1300.0, 1.0); demi = vue * 0.5 / zoom; r_ecran.size = vue
 	var t := Vector2i((vue / zoom * qualite).round()).max(Vector2i(64, 64))
@@ -102,6 +106,7 @@ func ajouter_cadavre(i: int) -> void:
 	if cadavres.size() < 60: cadavres.append([m.px[i], m.py[i], m.taille[i], m.genre[i] * 8 + int(m.phase[i]) % 8, m.sens[i], 0.0, m.kx[i], m.ky[i]])
 
 func dessiner(dt: float) -> void:
+	if eteint: return
 	var j: Joueur = g.joueur; var m: Monstres = g.monstres; var e: Effets = g.effets; var h: float = g.horloge
 	var tr := Vector2(sin(h * 61.0) + sin(h * 37.0), cos(h * 53.0) + sin(h * 43.0)) * 9.0 * e.secousse * e.secousse * (1.0 if g.secousses_ok else 0.0)
 	var c := camera + tr; var ech := Vector2(_taille) / (demi * 2.0); var t := Transform2D(0.0, ech, 0.0, (demi - c) * ech); v_monde.canvas_transform = t; var el := Vector2(v_lum.size) / (demi * 2.0); v_lum.canvas_transform = Transform2D(0.0, el, 0.0, (demi - c) * el)
@@ -110,6 +115,7 @@ func dessiner(dt: float) -> void:
 	# Joueur et sa lanterne
 	var vif := 0.0 if g.etat == g.MORT else 1.0; e.lumiere(j.pos.x + 46.0 * j.sens, j.pos.y - 50.0, 330.0 * (1.0 + 0.04 * sin(h * 9.0)), Color(1.0, 0.68, 0.32), (0.85 + 0.5 * j.geste) * vif); var img := int(j.marche / TAU * 8.0) % 8 if j.allure > 0.12 else 0; var lig := 1 if j.geste > 0.35 else 0; var resp := 1.0 + 0.018 * sin(h * 3.2) * (1.0 - j.allure); var th := TAILLE_HEROS
 	n_joueur.scale = Vector2(th * j.sens * (2.0 - resp + 0.06 * j.geste), th * (resp - 0.05 * j.geste)); n_joueur.position = j.pos + Vector2(0, 4.0 - n_joueur.scale.y * 0.375); n_joueur.visible = g.etat != g.MORT and (j.invul <= 0.0 or j.eclat > 0.0 or fmod(h, 0.16) < 0.1)
+	if g.hud != null: g.hud.habiller(m_joueur)
 	for a in [["image", float(img)], ["ligne", float(lig)], ["eclat", j.eclat * 0.7], ["sens", j.sens]]: m_joueur.set_shader_parameter(a[0], a[1])
 	# Corps tries de haut en bas
 	var decor: Array = g.decor.actifs(); var nb := 0; _cles.resize(m.n + decor.size() + cadavres.size()); var y0 := c.y - 4000.0; var dx := demi.x + 90.0; var dy := demi.y + 130.0

@@ -1,11 +1,9 @@
 class_name Sorts
 extends RefCounted
-# Lancement des sorts et construction du build. rang() vaut 0 a 3, et 4 quand la fusion est obtenue.
+# Lancement des sorts. rang() vaut 0 a 3, et 4 quand une fusion prise dans l'arbre concerne cette voie.
 
 var g
-var pris := {}      # id -> {"dir": {direction: rang}, "fusion": bool, "t": minuteur, "n": compteur}
-var passifs := {}
-var relances := 2
+var pris := {}      # id -> {"dir": {direction: rang}, "fusion": [cles], "t": minuteur, "n": compteur}
 var pylones: Array = []; var chutes: Array = []; var feux: Array = []; var trous: Array = []; var anneaux: Array = []; var follets: Array = []; var attente: Array = []
 var angle := 0.0; var touches := {}; var t_envol := 0.0; var t_bliz := 0.0; var t_garde := 0.0; var t_arc := 0.0; var garde_prete := false
 var _prof := 0
@@ -13,63 +11,28 @@ var _prof := 0
 func _init(jeu) -> void: g = jeu
 
 func vider() -> void:
-	pris.clear(); passifs.clear(); relances = 2; angle = 0.0; touches.clear(); garde_prete = false
+	pris.clear(); angle = 0.0; touches.clear(); garde_prete = false
 	for a in [pylones, chutes, feux, trous, anneaux, follets, attente]: a.clear()
 
 func rang(id: String, dir: String) -> int:
 	if not pris.has(id): return 0
 	var r: int = pris[id].dir.get(dir, 0)
-	return 4 if r == Donnees.RANG_MAX and pris[id].fusion else r
+	if r == 3: for f in pris[id].fusion: if dir in f: return 4
+	return r
 
-func apprendre(id: String) -> void: pris[id] = {"dir": {}, "fusion": false, "t": 0.2, "n": 0}
-
+func apprendre(id: String) -> void: if not pris.has(id): pris[id] = {"dir": {}, "fusion": [], "t": 0.2, "n": 0}
 func degats(id: String) -> float:
 	var r := 0
 	for d in pris[id].dir: r += pris[id].dir[d]
-	return Donnees.SORTS[id].degats * (1.0 + 0.16 * r) * (1.7 if pris[id].fusion else 1.0)
-
+	return Donnees.SORTS[id].degats * (1.0 + 0.11 * r) * (1.0 + g.joueur.b.get("deg_" + id, 0.0)) * (1.0 if pris[id].fusion.is_empty() else 1.35 + 0.15 * pris[id].fusion.size())
+func cadence(id: String) -> float: return g.joueur.hate * (1.0 + g.joueur.b.get("vit_" + id, 0.0)) * (1.0 + g.joueur.elan)
+func aire(id: String) -> float: return g.joueur.aire * (1.0 + g.joueur.b.get("aire_" + id, 0.0))
 func couleur(id: String) -> Color:
 	var c: Color = Donnees.SORTS[id].couleur; return c.lerp(Color(1.0, 0.95, 0.85), 0.12) if pris.has(id) and pris[id].fusion else c
 
-# --- Cartes ------------------------------------------------------------------
-func cartes() -> Array:
-	var choix: Array = []
-	for id in pris:
-		var s: Dictionary = pris[id]; var ouvertes: Array = s.dir.keys()
-		if ouvertes.size() == 2 and not s.fusion and s.dir[ouvertes[0]] == 3 and s.dir[ouvertes[1]] == 3:
-			choix.append({"type": "fusion", "sort": id, "poids": 60.0, "cle": Donnees.cle_fusion(ouvertes[0], ouvertes[1])}); continue
-		for d in Donnees.SORTS[id].dir:
-			var r: int = s.dir.get(d, 0)
-			if r >= Donnees.RANG_MAX or (r == 0 and ouvertes.size() >= Donnees.DIRECTIONS_PAR_SORT): continue
-			choix.append({"type": "direction", "sort": id, "dir": d, "rang": r + 1, "poids": 5.0 + 2.5 * r})
-	if pris.size() < Donnees.MAX_SORTS:
-		for id in Donnees.SORTS: if not pris.has(id): choix.append({"type": "sort", "sort": id, "poids": 4.0 if g.niveau > 3 else 7.0})
-	for id in Donnees.PASSIFS:
-		var l: int = passifs.get(id, 0)
-		if l < Donnees.PASSIFS[id].max and (l > 0 or passifs.size() < Donnees.MAX_PASSIFS): choix.append({"type": "passif", "id": id, "rang": l + 1, "poids": 2.6 + l * 0.6})
-	var res: Array = []
-	while res.size() < 3 and not choix.is_empty():
-		var tot := 0.0
-		for c in choix: tot += c.poids
-		var x := randf() * tot; var i := 0
-		while i < choix.size() - 1 and x > choix[i].poids: x -= choix[i].poids; i += 1
-		res.append(choix[i]); choix.remove_at(i)
-	while res.size() < 3: res.append({"type": "soin"})
-	return res
-
-func appliquer(c: Dictionary) -> void:
-	match c.type:
-		"sort": apprendre(c.sort)
-		"direction": pris[c.sort].dir[c.dir] = c.rang
-		"fusion": pris[c.sort].fusion = true
-		"passif":
-			passifs[c.id] = c.rang; g.joueur.recalculer(passifs)
-			if c.id == "vitalite": g.joueur.soigner(20.0)
-		"soin": g.joueur.soigner(30.0)
-
 # --- Outils ------------------------------------------------------------------
 func explosion(x: float, y: float, r: float, d: float, src: String, c: Color, feu := 0.0, sauf := -1) -> void:
-	var m: Monstres = g.monstres; r *= g.joueur.aire; g.effets.explosion(x, y, r, c, clampf(r / 70.0, 0.5, 2.0)); g.sons.jouer("explosion", clampf(90.0 / r, 0.6, 1.3))
+	var m: Monstres = g.monstres; r *= aire(src); g.effets.explosion(x, y, r, c, clampf(r / 70.0, 0.5, 2.0)); g.sons.jouer("explosion", clampf(90.0 / r, 0.6, 1.3))
 	for j in m.dans_cercle(x, y, r):
 		if m.uid[j] == sauf: continue
 		var q := Vector2(m.px[j] - x, m.py[j] - y).normalized() * 160.0
@@ -119,13 +82,15 @@ func avancer(dt: float) -> void:
 		if attente[i].t <= 0.0:
 			var a: Dictionary = attente[i]; attente.remove_at(i); var j := _trouver(a.u)
 			if j >= 0: foudroyer(j, a.x, a.y, 0, degats("foudre") * 0.6)
+	var echo: bool = g.joueur.a("echo")
 	for id in pris:
-		var s: Dictionary = pris[id]; s.t -= dt * g.joueur.hate
+		var s: Dictionary = pris[id]; var pret: bool = s.t > 0.0; s.t -= dt * cadence(id)
 		match id:
 			"fleche": if s.t <= 0.0: s.t = Donnees.SORTS[id].delai; _fleche(s)
 			"foudre": if s.t <= 0.0: s.t = Donnees.SORTS[id].delai * (0.8 if rang(id, "tempete") >= 3 else 1.0); _foudre()
 			"comete": if s.t <= 0.0: s.t = Donnees.SORTS[id].delai * (0.8 if rang(id, "pluie") >= 3 else 1.0); _comete()
 			"nova": if s.t <= 0.0: s.t = Donnees.SORTS[id].delai; _nova()
+		if pret and echo and s.t > 0.3 and s.t >= Donnees.SORTS[id].delai * 0.78 and randf() < 0.18: s.t = 0.14
 	if pris.has("lames"): _lames(dt)
 	if pris.has("esprit"): _esprits(dt)
 	_pylones(dt); _chutes(dt); _feux(dt); _trous(dt); _anneaux(dt); _blizzard(dt)
@@ -144,9 +109,9 @@ func _fleche(s: Dictionary) -> void:
 
 func _lames(dt: float) -> void:
 	var mu := rang("lames", "multitude"); var ma := rang("lames", "maree"); var en := rang("lames", "envol"); var gi := rang("lames", "givre"); var m: Monstres = g.monstres; var e: Effets = g.effets
-	angle += dt * 2.7 * g.joueur.hate; var c := couleur("lames").lerp(Color(0.5, 0.9, 1.0), 0.5 if gi > 0 else 0.0); var p: Vector2 = g.joueur.pos; var r0: float = 94.0 * g.joueur.aire * (1.35 if ma >= 2 else 1.0); var o := 0.5 + 0.5 * sin(angle * 0.55)
+	angle += dt * 2.7 * cadence("lames"); var c := couleur("lames").lerp(Color(0.5, 0.9, 1.0), 0.5 if gi > 0 else 0.0); var p: Vector2 = g.joueur.pos; var r0: float = 106.0 * aire("lames") * (1.35 if ma >= 2 else 1.0); var o := 0.5 + 0.5 * sin(angle * 0.55)
 	if ma >= 1: r0 *= 0.8 + (0.75 if ma < 4 else 1.15) * o
-	var nb: int = 2 + [0, 1, 2, 2, 4][mu]; var ext: int = [0, 0, 0, 2, 5][mu]; var dg := degats("lames") * (2.0 if ma >= 3 and o > 0.8 else 1.0)
+	var nb: int = 3 + [0, 1, 2, 2, 4][mu]; var ext: int = [0, 0, 0, 2, 5][mu]; var dg := degats("lames") * (2.0 if ma >= 3 and o > 0.8 else 1.0)
 	for i in nb + ext:
 		var a := angle + TAU * i / nb if i < nb else -angle * 0.8 + TAU * (i - nb) / ext; var r := r0 if i < nb else r0 * 1.62; var x := p.x + cos(a) * r; var y := p.y + sin(a) * r * 0.86 - 10.0
 		e.poser(Effets.LAME, x, y, a * 1.0 + angle * 4.0, 82.0, 82.0, c, 0.0, float(i)); e.poser(Effets.ETINCELLE, x - cos(a + PI * 0.5) * 16.0, y - sin(a + PI * 0.5) * 14.0, a + PI * 0.5, 74.0, 20.0, c * Color(0.45, 0.45, 0.45, 1), 0.3); e.lumiere(x, y, 105.0, c, 0.55)
@@ -160,7 +125,7 @@ func _lames(dt: float) -> void:
 			m.blesser(j, dg, "lames", cos(a) * 110.0, sin(a) * 110.0); e.gerbe(m.px[j], m.py[j] - 14.0, 2, c, 130.0, 6.0, 0.25)
 	if touches.size() > 500: touches.clear()
 	if en >= 1:
-		t_envol -= dt * g.joueur.hate
+		t_envol -= dt * cadence("lames")
 		if t_envol <= 0.0:
 			t_envol = 4.0 if en == 1 else 2.5
 			for i in nb: var a := angle + TAU * i / nb; g.projectiles.tirer(Effets.LAME, "lames", p.x + cos(a) * r0, p.y + sin(a) * r0, cos(a), sin(a), 520.0, dg * 1.5, 24.0, 2.2, c, {"perce": 99 if en >= 2 else 2, "retour": 0.55, "guide": 2.5, "explose": [0.0, 0.0, 0.0, 74.0, 110.0][en], "froid": 0.4 if gi > 0 else 0.0})
@@ -181,7 +146,7 @@ func _pylones(dt: float) -> void:
 	var py := rang("foudre", "pylone"); var m: Monstres = g.monstres; var c := couleur("foudre") if pris.has("foudre") else Color.WHITE; t_arc -= dt; var arc := t_arc <= 0.0
 	if arc: t_arc = 0.22
 	for i in range(pylones.size() - 1, -1, -1):
-		var q: Dictionary = pylones[i]; q.t -= dt; q.c -= dt * g.joueur.hate
+		var q: Dictionary = pylones[i]; q.t -= dt; q.c -= dt * cadence("foudre")
 		if q.t <= 0.0: pylones.remove_at(i); continue
 		g.effets.poser(Effets.PYLONE, q.x, q.y - 26.0, 0.0, 74.0, 96.0, c, 1.0 - q.t / 4.0, q.x); g.effets.lumiere(q.x, q.y - 20.0, 150.0, c, 0.9)
 		if q.c <= 0.0: q.c = 0.7 if py < 2 else 0.35; var j := m.plus_proche(q.x, q.y, 190.0); if j >= 0: foudroyer(j, q.x, q.y - 60.0, [0, 0, 1, 1, 3][rang("foudre", "chaine")], degats("foudre") * 0.45)
@@ -190,20 +155,24 @@ func _pylones(dt: float) -> void:
 			for k in 7: var f := (k + 0.5) / 7.0; for j in m.dans_cercle(lerpf(q.x, w.x, f), lerpf(q.y, w.y, f), 24.0): m.blesser(j, degats("foudre") * 0.22, "foudre")
 
 func _comete() -> void:
-	var m: Monstres = g.monstres; var p: Vector2 = g.joueur.pos; var c := m.dans_cercle(p.x, p.y, 420.0); if c.is_empty(): return
+	var m: Monstres = g.monstres; var p: Vector2 = g.joueur.pos; var c := m.dans_cercle(p.x, p.y, 270.0); 
+	if c.is_empty(): c = m.dans_cercle(p.x, p.y, 460.0)
+	if c.is_empty(): return
 	var ti := rang("comete", "titan"); var nb: int = 1 + [0, 1, 3, 6, 10][rang("comete", "pluie")]; var ech: float = [1.0, 1.35, 1.7, 1.8, 2.3][ti]
 	for i in nb:
 		var x := 0.0; var y := 0.0; var mieux := -1
 		for e in 4:
 			var j := c[randi() % c.size()]; var q := m.dans_cercle(m.px[j], m.py[j], 80.0).size()
 			if q > mieux: mieux = q; x = m.px[j]; y = m.py[j]
-		var f := 1.0 if i == 0 else 0.58; chutes.append({"x": x + (randf_range(-60, 60) if i > 0 else 0.0), "y": y + (randf_range(-60, 60) if i > 0 else 0.0), "t": 0.0, "d": 0.85 + i * 0.12, "r": 88.0 * ech * f, "deg": degats("comete") * f * (1.0 + 0.3 * mini(ti, 3)), "chef": i == 0})
+		if rang("comete", "gouffre") >= 1: # jamais aspirer la horde sur le heros
+			var loin := Vector2(x, y) - p; if loin.length() < 230.0: loin = (loin if loin.length() > 5.0 else Vector2.RIGHT).normalized() * 230.0; x = p.x + loin.x; y = p.y + loin.y
+		var f := 1.0 if i == 0 else 0.58; chutes.append({"x": x + (randf_range(-60, 60) if i > 0 else 0.0), "y": y + (randf_range(-60, 60) if i > 0 else 0.0), "t": 0.0, "d": 0.7 + i * 0.1, "r": 98.0 * ech * f, "deg": degats("comete") * f * (1.0 + 0.3 * mini(ti, 3)), "chef": i == 0})
 
 func _chutes(dt: float) -> void:
 	var m: Monstres = g.monstres; var go := rang("comete", "gouffre"); var br := rang("comete", "brasier"); var ti := rang("comete", "titan"); var c := couleur("comete") if pris.has("comete") else Color.WHITE
 	for i in range(chutes.size() - 1, -1, -1):
-		var q: Dictionary = chutes[i]; q.t += dt; var v: float = q.t / q.d; var r: float = q.r * g.joueur.aire
-		if go >= 1: _aspirer(q.x, q.y, r * (1.7 if go == 1 else 2.5), (150.0 if go == 1 else 280.0) * dt)
+		var q: Dictionary = chutes[i]; q.t += dt; var v: float = q.t / q.d; var r: float = q.r * aire("comete")
+		if go >= 1: _aspirer(q.x, q.y, minf(r * (1.7 if go == 1 else 2.2), 300.0), (150.0 if go == 1 else 280.0) * dt)
 		if v < 1.0:
 			g.effets.poser(Effets.CIBLE, q.x, q.y, 0.0, r * 2.2, r * 2.2 * 0.8, c, v, q.x, 1.0 if go > 0 else 0.0, true); var h := (1.0 - v) * 760.0; var tx: float = q.x + h * 0.42; var ty: float = q.y - h
 			g.effets.poser(Effets.COMETE, tx, ty, atan2(1.0, -0.42), r * 3.4, r * 1.7, c, v, q.x); g.effets.lumiere(tx, ty, r * 3.6, c, 1.3 * v + 0.2); continue
@@ -212,7 +181,7 @@ func _chutes(dt: float) -> void:
 		if br >= 1: feux.append({"x": q.x, "y": q.y, "r": r * (0.8 if br == 1 else 1.05), "t": 3.0 if br == 1 else 5.0, "c": 0.0})
 		if go >= 3: trous.append({"x": q.x, "y": q.y, "r": r * 1.7, "t": 2.0 if go == 3 else 3.5})
 		if ti >= 3 and q.chef: anneaux.append({"x": q.x, "y": q.y, "r": 20.0, "max": 720.0, "v": 900.0, "deg": q.deg * 0.18, "src": "comete", "vus": {}, "gel": 0.0, "c": c})
-		if feux.size() > 9: feux.pop_front()
+		if feux.size() > 18: feux.pop_front()
 
 func _aspirer(x: float, y: float, r: float, f: float) -> void:
 	var m: Monstres = g.monstres
@@ -226,7 +195,7 @@ func _feux(dt: float) -> void:
 		var f: Dictionary = feux[i]; f.t -= dt; f.c -= dt
 		if f.t <= 0.0: feux.remove_at(i); continue
 		var a := clampf(f.t, 0.0, 1.0); g.effets.poser(Effets.FEU_SOL, f.x, f.y, 0.0, f.r * 2.3, f.r * 1.9, Color(1.0, 0.36, 0.1, a), 0.0, f.x, 0.0, true); g.effets.lumiere(f.x, f.y, f.r * 2.3, Color(1.0, 0.4, 0.12), 0.95 * a * randf_range(0.88, 1.08))
-		if f.c <= 0.0: f.c = 0.3; for j in m.dans_cercle(f.x, f.y, f.r): m.enflammer(j, 6.0, 1.5); m.blesser(j, degats("comete") * 0.09, "comete")
+		if f.c <= 0.0: f.c = 0.3; for j in m.dans_cercle(f.x, f.y, f.r): m.enflammer(j, 6.0, 1.5); m.blesser(j, f.deg if f.has("deg") else degats("comete") * 0.09, "comete" if not f.has("deg") else "trainee")
 
 func _trous(dt: float) -> void:
 	for i in range(trous.size() - 1, -1, -1):
@@ -238,7 +207,7 @@ func _trous(dt: float) -> void:
 func _nova() -> void:
 	var ec := rang("nova", "echo"); var ep := rang("nova", "epines"); var p: Vector2 = g.joueur.pos; var c := couleur("nova")
 	for i in 1 + [0, 1, 2, 2, 4][ec]:
-		var f: float = 1.0 + (0.25 * i if ec >= 3 else 0.0); anneaux.append({"x": p.x, "y": p.y, "r": -150.0 * i, "max": 215.0 * g.joueur.aire * f, "v": 430.0, "deg": degats("nova") * f, "src": "nova", "vus": {}, "gel": [0.0, 0.8, 1.4, 1.4, 2.2][rang("nova", "gel")], "c": c, "suit": true})
+		var f: float = 1.0 + (0.25 * i if ec >= 3 else 0.0); anneaux.append({"x": p.x, "y": p.y, "r": -150.0 * i, "max": 215.0 * aire("nova") * f, "v": 430.0, "deg": degats("nova") * f, "src": "nova", "vus": {}, "gel": [0.0, 0.8, 1.4, 1.4, 2.2][rang("nova", "gel")], "c": c, "suit": true})
 	if ep >= 1:
 		var nb: int = [0, 6, 10, 10, 18][ep]; var a0 := randf() * TAU
 		for i in nb: var a := a0 + TAU * i / nb; g.projectiles.tirer(Effets.GLACE, "nova", p.x, p.y - 10.0, cos(a), sin(a), 470.0, degats("nova") * 0.6, 11.0, 1.0, c, {"froid": 0.35, "rebond": 3 if ep >= 3 else 0, "perce": 1})
@@ -263,7 +232,7 @@ func _anneaux(dt: float) -> void:
 
 func _blizzard(dt: float) -> void:
 	var b := rang("nova", "blizzard"); if b == 0: return
-	var p: Vector2 = g.joueur.pos; var r: float = 128.0 * g.joueur.aire * [0.0, 1.0, 1.4, 1.4, 1.9][b]; g.effets.poser(Effets.RUNE, p.x, p.y, g.temps * 0.25, r * 2.1, r * 2.1, couleur("nova") * Color(0.55, 0.55, 0.55, 1), 0.0, 0.0, 1.0, true); g.effets.lumiere(p.x, p.y, r * 1.5, couleur("nova"), 0.35)
+	var p: Vector2 = g.joueur.pos; var r: float = 128.0 * aire("nova") * [0.0, 1.0, 1.4, 1.4, 1.9][b]; g.effets.poser(Effets.RUNE, p.x, p.y, g.temps * 0.25, r * 2.1, r * 2.1, couleur("nova") * Color(0.55, 0.55, 0.55, 1), 0.0, 0.0, 1.0, true); g.effets.lumiere(p.x, p.y, r * 1.5, couleur("nova"), 0.35)
 	if randf() < dt * 26.0: var a := randf() * TAU; var q := randf_range(0.4, 1.0) * r; g.effets.lancer(Effets.ETINCELLE, p.x + cos(a) * q, p.y + sin(a) * q, -sin(a) * 120.0, cos(a) * 120.0, 7, 7, Color(0.7, 0.95, 1.0), 0.8, -4.0, 0.5)
 	var m: Monstres = g.monstres
 	if b >= 3:
@@ -272,7 +241,7 @@ func _blizzard(dt: float) -> void:
 	if t_bliz <= 0.0: t_bliz = 0.4; for j in m.dans_cercle(p.x, p.y, r): m.refroidir(j, 0.35, 0.7); m.blesser(j, degats("nova") * 0.2, "nova")
 
 func _esprits(dt: float) -> void:
-	var es := rang("esprit", "essaim"); var ga := rang("esprit", "garde"); var ca := rang("esprit", "canon"); var sa := rang("esprit", "sacrifice"); var nb: int = 1 + [0, 1, 2, 4, 7][es]; var c := couleur("esprit"); var m: Monstres = g.monstres; var p: Vector2 = g.joueur.pos
+	var es := rang("esprit", "essaim"); var ga := rang("esprit", "garde"); var ca := rang("esprit", "canon"); var sa := rang("esprit", "sacrifice"); var nb: int = 2 + [0, 1, 2, 4, 7][es]; var c := couleur("esprit"); var m: Monstres = g.monstres; var p: Vector2 = g.joueur.pos
 	while follets.size() < nb: follets.append({"x": p.x, "y": p.y, "c": randf(), "etat": 0, "t": 0.0, "u": -1})
 	while follets.size() > nb: follets.pop_back()
 	if ga >= 2 and not garde_prete:
@@ -291,16 +260,16 @@ func _esprits(dt: float) -> void:
 				if l < 22.0 + m.ray[j]:
 					var avant: int = g.victimes; explosion(f.x, f.y, 74.0 * (1.5 if sa >= 2 else 1.0) * (1.4 if sa >= 4 else 1.0), degats("esprit") * 3.2, "esprit", c); f.etat = 2; f.t = 0.15 if sa >= 3 and g.victimes > avant else 2.4; continue
 		else:
-			var a: float = g.temps * 1.3 + TAU * i / nb; var r := 62.0 + 14.0 * sin(g.temps * 2.0 + i); var w := minf(dt * 7.0, 1.0); f.x = lerpf(f.x, p.x + cos(a) * r, w); f.y = lerpf(f.y, p.y - 26.0 + sin(a) * r * 0.7, w); f.c -= dt * g.joueur.hate * (1.35 if es >= 3 else 1.0)
+			var a: float = g.temps * 1.3 + TAU * i / nb; var r := 62.0 + 14.0 * sin(g.temps * 2.0 + i); var w := minf(dt * 7.0, 1.0); f.x = lerpf(f.x, p.x + cos(a) * r, w); f.y = lerpf(f.y, p.y - 26.0 + sin(a) * r * 0.7, w); f.c -= dt * cadence("esprit") * (1.35 if es >= 3 else 1.0)
 			if f.c <= 0.0:
 				var j := m.plus_proche(f.x, f.y, 390.0)
 				if j >= 0:
 					f.c = Donnees.SORTS["esprit"].delai * randf_range(0.85, 1.15)
 					if sa >= 1: f.etat = 1; f.u = m.uid[j]; f.c = 1.4
 					elif ca >= 3: _rayon(f.x, f.y, Vector2(m.px[j] - f.x, m.py[j] - 12.0 - f.y).normalized(), degats("esprit") * (2.0 if ca == 3 else 3.2), c)
-					else: var d := Vector2(m.px[j] - f.x, m.py[j] - 12.0 - f.y).normalized(); g.projectiles.tirer(Effets.FOLLET, "esprit", f.x, f.y, d.x, d.y, 460.0, degats("esprit") * (2.0 if ca >= 1 else 1.0), 11.0 if ca == 0 else 15.0, 1.0, c, {"perce": 2 if ca >= 2 else 0})
+					else: var d := Vector2(m.px[j] - f.x, m.py[j] - 12.0 - f.y).normalized(); g.projectiles.tirer(Effets.FOLLET, "esprit", f.x, f.y, d.x, d.y, 460.0, degats("esprit") * (2.0 if ca >= 1 else 1.0), 14.0 if ca == 0 else 19.0, 1.1, c, {"perce": [1, 2, 4, 4, 4][ca], "guide": 2.0})
 					g.sons.jouer("esprit", randf_range(0.9, 1.2))
-		if ga >= 1: for j in m.dans_cercle(f.x, f.y, 30.0): var d := Vector2(m.px[j] - p.x, m.py[j] - p.y).normalized() * 26.0; m.kx[j] += d.x; m.ky[j] += d.y
+		if ga >= 1: for j in m.dans_cercle(f.x, f.y, 30.0): var d := Vector2(m.px[j] - p.x, m.py[j] - p.y).normalized() * 26.0; m.kx[j] += d.x; m.ky[j] += d.y; if touches.get(m.uid[j], -9.0) < g.temps - 0.35: touches[m.uid[j]] = g.temps; m.blesser(j, degats("esprit") * [0.0, 0.8, 1.3, 1.8, 2.6][ga], "esprit")
 		g.effets.poser(Effets.FOLLET, f.x, f.y, -PI * 0.5, 66.0, 66.0, c, 0.0, float(i) * 1.7); g.effets.lumiere(f.x, f.y, 125.0, c, 0.75)
 	if garde_prete: g.effets.poser(Effets.RUNE, p.x, p.y - 6.0, -g.temps, 112.0, 96.0, c * Color(0.9, 0.9, 0.9, 1), 0.0, 1.0, 0.0, true)
 

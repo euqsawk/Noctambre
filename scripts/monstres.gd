@@ -16,7 +16,7 @@ var vie := PackedFloat32Array(); var vie_max := PackedFloat32Array()
 var vit := PackedFloat32Array(); var ray := PackedFloat32Array(); var taille := PackedFloat32Array(); var deg := PackedFloat32Array()
 var phase := PackedFloat32Array(); var eclat := PackedFloat32Array(); var minuteur := PackedFloat32Array(); var sens := PackedFloat32Array()
 var froid := PackedFloat32Array(); var froid_t := PackedFloat32Array(); var gel := PackedFloat32Array(); var coups_froid := PackedFloat32Array()
-var feu := PackedFloat32Array(); var feu_t := PackedFloat32Array()
+var imm := PackedFloat32Array(); var feu := PackedFloat32Array(); var feu_t := PackedFloat32Array()
 var genre := PackedInt32Array(); var elite := PackedInt32Array(); var uid := PackedInt32Array()
 var tete := PackedInt32Array(); var suiv := PackedInt32Array()
 var ox := 0.0; var oy := 0.0
@@ -27,7 +27,7 @@ var _tab_f: Array
 
 func _init(jeu) -> void:
 	g = jeu
-	_tab_f = [px, py, kx, ky, vie, vie_max, vit, ray, taille, deg, phase, eclat, minuteur, sens, froid, froid_t, gel, coups_froid, feu, feu_t]
+	_tab_f = [px, py, kx, ky, vie, vie_max, vit, ray, taille, deg, phase, eclat, minuteur, sens, froid, froid_t, gel, coups_froid, feu, feu_t, imm]
 	for t in _tab_f: t.resize(MAX)
 	for t in [genre, elite, uid, suiv]: t.resize(MAX)
 	tete.resize(COTE * COTE)
@@ -43,7 +43,7 @@ func ajouter(k: int, x: float, y: float, mult_vie: float, est_elite := 0) -> int
 	vie[i] = d.vie * mult_vie * (9.0 if est_elite == 1 else 1.0); vie_max[i] = vie[i]
 	vit[i] = d.vitesse * randf_range(1.06, 1.3); ray[i] = d.rayon * e; taille[i] = d.taille * e * randf_range(0.94, 1.07); deg[i] = d.degats * (1.6 if est_elite == 1 else 1.0)
 	phase[i] = randf() * 8.0; eclat[i] = 0.0; minuteur[i] = randf_range(1.0, 3.0); sens[i] = 1.0
-	froid[i] = 0.0; froid_t[i] = 0.0; gel[i] = 0.0; coups_froid[i] = 0.0; feu[i] = 0.0; feu_t[i] = 0.0
+	froid[i] = 0.0; froid_t[i] = 0.0; gel[i] = 0.0; coups_froid[i] = 0.0; feu[i] = 0.0; feu_t[i] = 0.0; imm[i] = 0.0
 	genre[i] = k; elite[i] = est_elite; uid[i] = _uid; _uid += 1
 	return i
 
@@ -52,7 +52,7 @@ func _retirer(i: int) -> void:
 	if i == n: return
 	px[i] = px[n]; py[i] = py[n]; kx[i] = kx[n]; ky[i] = ky[n]; vie[i] = vie[n]; vie_max[i] = vie_max[n]
 	vit[i] = vit[n]; ray[i] = ray[n]; taille[i] = taille[n]; deg[i] = deg[n]; phase[i] = phase[n]; eclat[i] = eclat[n]; minuteur[i] = minuteur[n]; sens[i] = sens[n]
-	froid[i] = froid[n]; froid_t[i] = froid_t[n]; gel[i] = gel[n]; coups_froid[i] = coups_froid[n]; feu[i] = feu[n]; feu_t[i] = feu_t[n]
+	froid[i] = froid[n]; froid_t[i] = froid_t[n]; gel[i] = gel[n]; coups_froid[i] = coups_froid[n]; feu[i] = feu[n]; feu_t[i] = feu_t[n]; imm[i] = imm[n]
 	genre[i] = genre[n]; elite[i] = elite[n]; uid[i] = uid[n]
 
 func ranger() -> void:
@@ -78,6 +78,7 @@ func avancer(dt: float) -> void:
 		var k := genre[i]
 		if gel[i] > 0.0: gel[i] -= dt
 		else:
+			if imm[i] > 0.0: imm[i] -= dt
 			ralenti = 1.0 - froid[i]; var v := vit[i] * acc * ralenti; var ux := dx / dist; var uy := dy / dist
 			if k == 4: # l'oeil garde ses distances et tire
 				if dist < 300.0: v *= -0.6
@@ -132,17 +133,22 @@ func _mourir(i: int) -> void:
 func blesser(i: int, d: float, source: String, rx := 0.0, ry := 0.0) -> void:
 	if i >= n or vie[i] <= 0.0: return
 	var crit: bool = randf() < g.joueur.critique
-	if crit: d *= 2.0
-	d *= g.joueur.puissance; g.compter_degats(source, minf(d, vie[i])); vie[i] -= d; eclat[i] = 1.0
+	if crit: d *= g.joueur.critdeg
+	d *= g.joueur.vive; g.compter_degats(source, minf(d, vie[i])); vie[i] -= d; eclat[i] = 1.0
+	if g.joueur.bourreau and vie[i] > 0.0 and elite[i] < 2 and vie[i] < vie_max[i] * 0.15: vie[i] = 0.0
 	var masse := 0.0 if elite[i] == 2 else 1.0 if elite[i] == 0 and genre[i] != 2 and genre[i] != 7 else 0.25
 	kx[i] += rx * masse; ky[i] += ry * masse
 	g.effets.chiffre(px[i], py[i] - taille[i] * 0.55, d, crit)
 	if vie[i] <= 0.0: g.sorts.sur_mise_a_mort(i, source)
+	if g.joueur.orage and source != "orage" and randf() < 0.06: g.sorts.explosion(px[i], py[i], 64.0, d / g.joueur.vive * 0.7, "orage", Color(0.45, 0.75, 1.0))
 
 func refroidir(i: int, force: float, duree: float) -> void:
 	froid[i] = maxf(froid[i], force * (1.0 if elite[i] == 0 else 0.5 if elite[i] == 1 else 0.2)); froid_t[i] = maxf(froid_t[i], duree)
 
+# Apres un degel, un monstre resiste un moment : sinon la glace bloquerait toute la horde en permanence.
 func geler(i: int, duree: float) -> void:
+	if gel[i] <= 0.0 and imm[i] > 0.0: return
+	imm[i] = 1.8
 	if elite[i] < 2: gel[i] = maxf(gel[i], duree * (1.0 if elite[i] == 0 else 0.3))
 
 func enflammer(i: int, dps: float, duree: float) -> void:
