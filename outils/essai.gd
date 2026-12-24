@@ -6,6 +6,11 @@ var _t := 0.0; var _pris := 0; var _sim := false; var _journal := 0.0
 func _ready() -> void:
 	g = get_parent()
 	for a in OS.get_cmdline_user_args(): if "=" in a: o[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	if o.scene == "relire": print("RELU sac ", g.stuff.sac.size(), " equipe ", g.stuff.equipe.keys(), " poussiere ", g.stuff.poussiere, " decouverts ", g.arbre.connus.size(), " vie ", g.joueur.vie_max, " premier ", g.stuff.sac[0].nom if g.stuff.sac.size() > 0 else ""); get_tree().quit(); return
+	if o.scene == "ecrire":
+		g.stuff.sac.clear(); g.stuff.equipe.clear(); g.arbre.connus.clear(); g.stuff.poussiere = 77
+		for k in 5: g.stuff.ajouter(g.stuff.creer("torse", 4, 3))
+		g.stuff.equiper(g.stuff.sac[0]); g.arbre.points = 1; g.arbre.prendre(Arbre.PAR_ID["sort_nova"]); g.sauver(); get_tree().quit(); return
 	g.arbre.connus.clear(); g.stuff.sac.clear(); g.stuff.equipe.clear(); g.stuff.poussiere = 85; g.recalculer(); g.rendu._attente = 1e9; seed(int(o.graine)); process_priority = 100; await get_tree().process_frame; _lancer()
 func _build() -> void:
 	if o.build != "":
